@@ -1,0 +1,2604 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>আমাদের প্রতিষ্ঠান - Smart POS & Roster</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Google Fonts: Hind Siliguri & Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Firebase Compat SDKs for Optional Live Sync -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+
+  <style>
+    body {
+      font-family: 'Hind Siliguri', 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .font-inter {
+      font-family: 'Inter', sans-serif;
+    }
+    .mobile-frame-active {
+      max-width: 430px !important;
+      margin: 12px auto !important;
+      border-radius: 28px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 8px #1e293b;
+      min-height: calc(100vh - 24px);
+      overflow-x: hidden;
+      background: #f8fafc;
+    }
+    .mobile-frame-active .desktop-grid-force {
+      grid-template-columns: repeat(1, minmax(0, 1fr)) !important;
+    }
+    .mobile-frame-active .mobile-two-col {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #receiptPrintArea, #receiptPrintArea * {
+        visibility: visible;
+      }
+      #receiptPrintArea {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: white;
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-200 min-h-screen transition-all duration-300">
+
+  <div id="appContainer" class="w-full min-h-screen bg-slate-50 flex flex-col transition-all duration-300">
+
+    <!-- Top Navigation & Brand Header -->
+    <header class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-lg sticky top-0 z-40">
+      <div class="max-w-7xl mx-auto px-3 sm:px-5 py-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <!-- Brand Logo + App Title + Sub-heading -->
+          <div class="flex items-center gap-3 cursor-pointer" onclick="switchView('home')">
+            <div id="headerLogoWrapper" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center overflow-hidden shrink-0 shadow-inner">
+              <i id="headerDefaultIcon" class="fa-solid fa-store text-xl sm:text-2xl text-amber-400"></i>
+              <img id="headerLogoImg" src="" alt="Logo" class="hidden w-full h-full object-cover" onerror="this.classList.add('hidden'); document.getElementById('headerDefaultIcon').classList.remove('hidden');" />
+            </div>
+            <div>
+              <h1 id="headerAppTitle" class="text-lg sm:text-xl font-bold leading-tight tracking-wide text-white">
+                আমাদের প্রতিষ্ঠান
+              </h1>
+              <p id="headerAppSubtitle" class="text-xs sm:text-sm font-medium text-amber-300 tracking-wide">
+                একসাথে থাকি, একসাথে কাজ করি
+              </p>
+            </div>
+          </div>
+
+          <!-- Right Controls -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div id="syncStatusBadge" title="Database Sync Status" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 border border-slate-700 text-slate-300">
+              <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <span id="syncLabel">লোকাল সেভ</span>
+            </div>
+
+            <div class="flex items-center bg-slate-800/90 p-1 rounded-xl border border-slate-700">
+              <button id="btnMobileView" onclick="setScreenMode('mobile')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-300 hover:text-white">
+                <i class="fa-solid fa-mobile-screen-button"></i>
+                <span>মোবাইল ভিউ</span>
+              </button>
+              <button id="btnDesktopView" onclick="setScreenMode('desktop')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-indigo-600 text-white shadow">
+                <i class="fa-solid fa-desktop"></i>
+                <span>কম্পিউটার ভিউ</span>
+              </button>
+            </div>
+
+            <button onclick="openAccountModal()" id="roleBadgeBtn" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-slate-950 shadow transition">
+              <i id="roleBadgeIcon" class="fa-solid fa-cash-register"></i>
+              <span id="roleBadgeText">পজ কাউন্টার ১</span>
+              <i class="fa-solid fa-caret-down text-xs opacity-75"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Primary Navigation Bar -->
+        <nav class="mt-3 pt-2.5 border-t border-slate-800 flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1">
+          <button onclick="switchView('home')" id="nav-home" class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 whitespace-nowrap transition bg-indigo-600 text-white">
+            <i class="fa-solid fa-house"></i>
+            <span>হোম ও ড্যাশবোর্ড</span>
+          </button>
+          <button onclick="switchView('pos')" id="nav-pos" class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 whitespace-nowrap transition bg-slate-800/70 text-slate-300 hover:bg-slate-800 hover:text-white">
+            <i class="fa-solid fa-barcode"></i>
+            <span>পজ (POS) মেনু</span>
+          </button>
+          <!-- Password Required to Enter Roster -->
+          <button onclick="enterRosterWithPassword()" id="nav-roster" class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 whitespace-nowrap transition bg-slate-800/70 text-slate-300 hover:bg-slate-800 hover:text-white">
+            <i class="fa-solid fa-lock text-amber-400 text-xs"></i>
+            <i class="fa-solid fa-calendar-check"></i>
+            <span>রোস্টার ও হোয়াটসঅ্যাপ</span>
+          </button>
+          <!-- Password Required to Enter Bazar Khata -->
+          <button onclick="enterBazarKhataWithPassword()" id="nav-bazar" class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 whitespace-nowrap transition bg-slate-800/70 text-slate-300 hover:bg-slate-800 hover:text-white">
+            <i class="fa-solid fa-lock text-amber-400 text-xs"></i>
+            <i class="fa-solid fa-basket-shopping"></i>
+            <span>দৈনিক বাজার খাতা</span>
+          </button>
+          <button onclick="accessAdminSection('products')" id="nav-admin" class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 whitespace-nowrap transition bg-slate-800/70 text-slate-300 hover:bg-slate-800 hover:text-white">
+            <i class="fa-solid fa-user-shield"></i>
+            <span>অ্যাডমিন কন্ট্রোল</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main Dynamic Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-5">
+
+      <!-- VIEW 1: HOME PAGE & DASHBOARD -->
+      <section id="view-home" class="space-y-5">
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2 text-xs font-semibold text-indigo-600 uppercase tracking-wider mb-1">
+              <i class="fa-solid fa-circle-dot animate-pulse"></i>
+              <span id="liveClockDisplay">লোড হচ্ছে...</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-800">স্বাগতম! আজকের ব্যবসায়িক ও ডিউটি সারসংক্ষেপ</h2>
+            <p class="text-sm text-slate-500 mt-0.5">একসাথে থাকি, একসাথে কাজ করি — প্রতিদিনের বিক্রি, বাজার ও শিফট পরিচালনা করুন সহজেই।</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <a id="directCallLink" href="tel:+8801700000000" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm flex items-center gap-2 shadow-sm transition">
+              <i class="fa-solid fa-phone-volume"></i>
+              <span>কল অ্যাপ (<span id="displayCallNum">01700-000000</span>)</span>
+            </a>
+            <button onclick="openWhatsAppQuickModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm flex items-center gap-2 shadow-sm transition">
+              <i class="fa-brands fa-whatsapp text-lg"></i>
+              <span>হোয়াটসঅ্যাপ অ্যাপ</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 5 KPI Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 mobile-two-col">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-500">আজকের মোট বিক্রি</span>
+              <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                <i class="fa-solid fa-bangladeshi-taka-sign"></i>
+              </div>
+            </div>
+            <p id="dashTodaySales" class="text-xl sm:text-2xl font-bold text-slate-800 font-inter">৳ 0</p>
+            <p id="dashTodayBillsCount" class="text-xs text-emerald-600 font-medium mt-1">০ টি বিল সম্পন্ন</p>
+          </div>
+
+          <div onclick="switchView('pos'); openPendingBillsModal();" class="cursor-pointer bg-white rounded-2xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-500">পেন্ডিং বিল (Hold)</span>
+              <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
+                <i class="fa-solid fa-pause-circle"></i>
+              </div>
+            </div>
+            <p id="dashPendingBills" class="text-xl sm:text-2xl font-bold text-amber-600 font-inter">0 টি</p>
+            <p class="text-xs text-slate-500 mt-1">ক্লিক করে বিল চালু করুন</p>
+          </div>
+
+          <div onclick="accessAdminSection('customers')" class="cursor-pointer bg-white rounded-2xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-500">কাস্টমার মোট বাকি</span>
+              <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">
+                <i class="fa-solid fa-hand-holding-dollar"></i>
+              </div>
+            </div>
+            <p id="dashTotalDue" class="text-xl sm:text-2xl font-bold text-rose-600 font-inter">৳ 0</p>
+            <p class="text-xs text-slate-500 mt-1">বাকি খাতা দেখুন</p>
+          </div>
+
+          <div onclick="enterBazarKhataWithPassword()" class="cursor-pointer bg-white rounded-2xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-500">আজকের বাজার খরচ</span>
+              <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                <i class="fa-solid fa-carrot"></i>
+              </div>
+            </div>
+            <p id="dashTodayBazar" class="text-xl sm:text-2xl font-bold text-indigo-600 font-inter">৳ 0</p>
+            <p class="text-xs text-slate-500 mt-1">পাসওয়ার্ড দিয়ে দেখুন</p>
+          </div>
+
+          <div onclick="enterRosterWithPassword()" class="cursor-pointer col-span-2 sm:col-span-1 bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-4 shadow-sm hover:shadow-md transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-emerald-100">বর্তমান ডিউটি</span>
+              <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
+                <i class="fa-solid fa-user-clock"></i>
+              </div>
+            </div>
+            <p id="dashActiveDutyName" class="text-lg font-bold truncate">রাকিব হাসান</p>
+            <p id="dashActiveDutyShift" class="text-xs text-emerald-100 mt-1 truncate">সকাল ৯:০০ - বিকাল ৫:০০</p>
+          </div>
+        </div>
+
+        <!-- Quick Action Module Cards -->
+        <div>
+          <h3 class="text-base font-bold text-slate-700 mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-grid-2 text-indigo-600"></i>
+            <span>কুইক মেনু ও অ্যাপ কন্ট্রোল</span>
+          </h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 desktop-grid-force">
+            <div onclick="switchView('pos')" class="cursor-pointer group bg-white rounded-2xl p-5 border border-slate-200 hover:border-indigo-500 shadow-sm hover:shadow-md transition flex items-start gap-4">
+              <div class="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition">
+                <i class="fa-solid fa-cash-register"></i>
+              </div>
+              <div>
+                <h4 class="font-bold text-slate-800 text-base group-hover:text-indigo-600 transition">পজ কাউন্টার (POS)</h4>
+                <p class="text-xs text-slate-500 mt-1">বারকোড/কোড স্ক্যান বিলিং, পেন্ডিং বিল, এক্সচেঞ্জ ও রিসিট প্রিন্ট</p>
+              </div>
+            </div>
+
+            <div onclick="enterRosterWithPassword()" class="cursor-pointer group bg-white rounded-2xl p-5 border border-slate-200 hover:border-emerald-500 shadow-sm hover:shadow-md transition flex items-start gap-4">
+              <div class="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition">
+                <i class="fa-brands fa-whatsapp"></i>
+              </div>
+              <div>
+                <h4 class="font-bold text-slate-800 text-base group-hover:text-emerald-600 transition">রোস্টার ও হোয়াটসঅ্যাপ</h4>
+                <p class="text-xs text-slate-500 mt-1">শিফট ডিউটি চার্ট, দোকান/বাসার তথ্য, অ্যালার্ম ও শেয়ার</p>
+              </div>
+            </div>
+
+            <div onclick="enterBazarKhataWithPassword()" class="cursor-pointer group bg-white rounded-2xl p-5 border border-slate-200 hover:border-amber-500 shadow-sm hover:shadow-md transition flex items-start gap-4">
+              <div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition">
+                <i class="fa-solid fa-book-open"></i>
+              </div>
+              <div>
+                <h4 class="font-bold text-slate-800 text-base group-hover:text-amber-600 transition">দৈনিক বাজার খাতা</h4>
+                <p class="text-xs text-slate-500 mt-1">কাঁচা বাজার ও মুদি বাজারের দৈনিক হিসাব ও সামারি রিপোর্ট</p>
+              </div>
+            </div>
+
+            <div onclick="accessAdminSection('products')" class="cursor-pointer group bg-white rounded-2xl p-5 border border-slate-200 hover:border-slate-800 shadow-sm hover:shadow-md transition flex items-start gap-4">
+              <div class="w-12 h-12 rounded-2xl bg-slate-800 text-white flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition">
+                <i class="fa-solid fa-sliders"></i>
+              </div>
+              <div>
+                <h4 class="font-bold text-slate-800 text-base group-hover:text-slate-900 transition">অ্যাডমিন ও কন্ট্রোল</h4>
+                <p class="text-xs text-slate-500 mt-1">পণ্য, কাউন্টার, লোগো, পাসওয়ার্ড, Firebase সিঙ্ক ও ব্যাকআপ</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Bills & Duty Snapshot -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 desktop-grid-force">
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h4 class="font-bold text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-receipt text-indigo-600"></i>
+                <span>সাম্প্রতিক বিক্রির বিলসমূহ</span>
+              </h4>
+              <button onclick="accessAdminSection('bills')" class="text-xs font-semibold text-indigo-600 hover:underline">সব দেখুন</button>
+            </div>
+            <div id="homeRecentBillsList" class="space-y-2.5 text-sm"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h4 class="font-bold text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-users-gear text-emerald-600"></i>
+                <span>আজকের রোস্টার তালিকা</span>
+              </h4>
+              <button onclick="enterRosterWithPassword()" class="text-xs font-semibold text-emerald-600 hover:underline">বিস্তারিত</button>
+            </div>
+            <div id="homeRosterPreviewList" class="space-y-2.5 text-sm"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: POS COUNTER & BILLING SYSTEM -->
+      <section id="view-pos" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="flex items-center gap-2 bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-xl">
+              <i class="fa-solid fa-desktop text-indigo-600"></i>
+              <span class="text-xs font-semibold text-slate-600">কাউন্টার:</span>
+              <select id="posCounterSelect" onchange="changeActiveCounter(this.value)" class="bg-transparent text-sm font-bold text-indigo-800 focus:outline-none cursor-pointer"></select>
+            </div>
+
+            <button onclick="openPendingBillsModal()" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-clock-rotate-left"></i>
+              <span>পেন্ডিং বিল</span>
+              <span id="posPendingBadge" class="px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-xs font-inter">0</span>
+            </button>
+
+            <button onclick="openPosBillsHistoryModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-list-check"></i>
+              <span>পূর্বের বিল</span>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span id="posPermissionNotice" class="hidden sm:inline-block text-xs px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">
+              <i class="fa-solid fa-lock text-amber-600 mr-1"></i>অপারেটর মোড (এক্সচেঞ্জ/ডিলিটে পাসওয়ার্ড লাগবে)
+            </span>
+            <button id="posAdminToggleBtn" onclick="togglePosAdminMode()" class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+              <i id="posAdminLockIcon" class="fa-solid fa-lock text-amber-400"></i>
+              <span id="posAdminLockText">পজ অ্যাডমিন আনলক</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 desktop-grid-force">
+          <!-- Left Catalog -->
+          <div class="lg:col-span-7 space-y-3">
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div class="relative">
+                  <i class="fa-solid fa-barcode absolute left-3.5 top-1/2 -translate-y-1/2 text-indigo-600"></i>
+                  <input type="text" id="posBarcodeInput" onkeyup="handleBarcodeKeyup(event)" placeholder="বারকোড বা কোড লিখুন (Enter চাপুন)..." class="w-full pl-10 pr-3 py-2.5 rounded-xl border-2 border-indigo-200 focus:border-indigo-600 focus:outline-none text-sm font-semibold bg-indigo-50/30" />
+                </div>
+                <div class="relative">
+                  <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                  <input type="text" id="posSearchInput" oninput="renderPosProducts()" placeholder="পণ্যের নাম দিয়ে খুঁজুন..." class="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:outline-none text-sm" />
+                </div>
+              </div>
+              <div id="posCategoryPills" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+            </div>
+
+            <div id="posProductGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[540px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- Right Cart -->
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between overflow-hidden">
+            <div>
+              <div class="p-3.5 bg-slate-900 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <i class="fa-solid fa-cart-shopping text-amber-400"></i>
+                  <h3 class="font-bold text-sm sm:text-base">বর্তমান বিল কার্ট</h3>
+                  <span id="cartItemCountBadge" class="px-2 py-0.5 rounded-full bg-indigo-600 text-xs font-inter">0</span>
+                </div>
+
+                <button id="btnToggleExchange" onclick="requestExchangeMode()" class="px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-slate-800 hover:bg-amber-600 text-amber-300 hover:text-white border border-slate-700 transition">
+                  <i class="fa-solid fa-right-left"></i>
+                  <span id="exchangeModeLabel">এক্সচেঞ্জ মোড: বন্ধ</span>
+                </button>
+              </div>
+
+              <div id="exchangeActiveBanner" class="hidden bg-amber-500 text-slate-950 px-3.5 py-1.5 text-xs font-bold flex items-center justify-between">
+                <span><i class="fa-solid fa-triangle-exclamation mr-1"></i> এক্সচেঞ্জ মোড চালু আছে</span>
+                <button onclick="disableExchangeMode()" class="underline">বন্ধ করুন</button>
+              </div>
+
+              <div class="p-3 border-b border-slate-200 bg-slate-50 flex items-center gap-2">
+                <i class="fa-solid fa-user text-slate-500 text-sm"></i>
+                <select id="posCustomerSelect" class="flex-1 bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-medium focus:outline-none focus:border-indigo-500">
+                  <option value="walk-in">নগদ কাস্টমার (Walk-in Customer)</option>
+                </select>
+                <button onclick="quickAddCustomerModal()" title="নতুন কাস্টমার যোগ করুন" class="px-2.5 py-1.5 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-700 text-xs font-bold">
+                  <i class="fa-solid fa-user-plus"></i>
+                </button>
+              </div>
+
+              <div id="posCartItems" class="p-3 space-y-2 max-h-[260px] overflow-y-auto divide-y divide-slate-100"></div>
+            </div>
+
+            <div class="p-3.5 bg-slate-50 border-t border-slate-200 space-y-2.5">
+              <div class="space-y-1 text-sm">
+                <div class="flex justify-between text-slate-600">
+                  <span>সাব-টোটাল:</span>
+                  <span id="cartSubTotal" class="font-bold font-inter">৳ 0</span>
+                </div>
+                <div class="flex items-center justify-between text-slate-600">
+                  <span>ডিসকাউন্ট (৳):</span>
+                  <input type="number" id="cartDiscountInput" value="0" min="0" oninput="recalculateCart()" class="w-24 text-right px-2 py-1 rounded-lg border border-slate-300 bg-white font-bold font-inter text-sm" />
+                </div>
+                <div class="flex justify-between text-base font-bold text-slate-900 pt-1 border-t border-slate-200">
+                  <span>সর্বমোট বিল:</span>
+                  <span id="cartGrandTotal" class="text-indigo-700 font-inter text-lg">৳ 0</span>
+                </div>
+                <div class="flex items-center justify-between text-slate-700 pt-1">
+                  <span class="font-semibold">জমা / পরিশোধ (৳):</span>
+                  <input type="number" id="cartPaidInput" value="0" oninput="recalculateCart()" class="w-28 text-right px-2.5 py-1 rounded-lg border-2 border-emerald-400 bg-white font-bold font-inter text-sm text-emerald-700" />
+                </div>
+                <div class="flex justify-between text-xs font-semibold">
+                  <span id="cartDueOrChangeLabel" class="text-slate-500">বাকি / ফেরত:</span>
+                  <span id="cartDueOrChangeVal" class="font-inter text-slate-800">৳ 0</span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2 pt-1">
+                <button onclick="holdCurrentBill()" class="py-2.5 px-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition">
+                  <i class="fa-solid fa-pause"></i>
+                  <span>পেন্ডিং রাখুন</span>
+                </button>
+                <button onclick="clearCartWithPermission()" class="py-2.5 px-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition">
+                  <i class="fa-solid fa-trash-can"></i>
+                  <span>মুছুন</span>
+                </button>
+                <button onclick="completePosSale()" class="py-2.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition">
+                  <i class="fa-solid fa-check-circle"></i>
+                  <span>বিল সেভ</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: ROSTER & WHATSAPP MENU -->
+      <section id="view-roster" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-calendar-days text-emerald-600"></i>
+              <span>রোস্টার ডিউটি চার্ট ও হোয়াটসঅ্যাপ</span>
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500">দোকান ও বাসার শিফট ডিউটি, অ্যালার্ম সময় এবং সরাসরি হোয়াটসঅ্যাপ শেয়ারিং</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="sendRosterToWhatsApp()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm transition">
+              <i class="fa-brands fa-whatsapp text-base"></i>
+              <span>রোস্টার হোয়াটসঅ্যাপে পাঠান</span>
+            </button>
+            <button onclick="accessAdminSection('roster-ctrl')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+              <i class="fa-solid fa-gear"></i>
+              <span>রোস্টার কন্ট্রোল (অ্যাডমিন)</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 desktop-grid-force">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-start gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-lg shrink-0">
+              <i class="fa-solid fa-shop"></i>
+            </div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between">
+                <h4 class="font-bold text-slate-800 text-sm sm:text-base">দোকান / অফিসের তথ্য</h4>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold">Shop Info</span>
+              </div>
+              <p id="rosterShopInfoText" class="text-xs sm:text-sm text-slate-600 mt-1"></p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-start gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-lg shrink-0">
+              <i class="fa-solid fa-house-user"></i>
+            </div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between">
+                <h4 class="font-bold text-slate-800 text-sm sm:text-base">বাসা / স্টাফ কোয়ার্টার তথ্য</h4>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold">Home Info</span>
+              </div>
+              <p id="rosterHomeInfoText" class="text-xs sm:text-sm text-slate-600 mt-1"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+            <h3 class="font-bold text-slate-800 text-sm sm:text-base flex items-center gap-2">
+              <i class="fa-solid fa-table-list text-indigo-600"></i>
+              <span>শিফট ডিউটি তালিকা (Shift Duty Table)</span>
+            </h3>
+            <span class="text-xs text-slate-500">পরিবর্তন করতে অ্যাডমিন রোস্টার কন্ট্রোল ব্যবহার করুন</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b border-slate-200">
+                  <th class="py-3 px-4 font-bold">কর্মীর নাম</th>
+                  <th class="py-3 px-4 font-bold">পদবী / রোল</th>
+                  <th class="py-3 px-4 font-bold">শিফট সময়</th>
+                  <th class="py-3 px-4 font-bold">স্থান (দোকান/বাসা)</th>
+                  <th class="py-3 px-4 font-bold">স্ট্যাটাস</th>
+                </tr>
+              </thead>
+              <tbody id="rosterTableBody" class="divide-y divide-slate-200 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Green Duty Status & Alarm Card -->
+        <div class="bg-gradient-to-r from-emerald-600 via-emerald-700 to-teal-700 rounded-2xl p-5 sm:p-6 text-white shadow-lg border border-emerald-500">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="space-y-1.5">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-xs font-bold uppercase tracking-wider">
+                <span class="w-2.5 h-2.5 rounded-full bg-lime-300 animate-ping"></span>
+                <span>বর্তমান ডিউটি স্ট্যাটাস ও অ্যালার্ম</span>
+              </div>
+              <h3 id="greenCardDutyTitle" class="text-xl sm:text-2xl font-bold mt-1"></h3>
+              <p id="greenCardDutySub" class="text-sm text-emerald-100"></p>
+            </div>
+
+            <div class="bg-emerald-950/40 border border-emerald-400/30 rounded-2xl p-4 flex flex-col sm:flex-row items-center gap-4">
+              <div class="text-center sm:text-left">
+                <span class="text-xs text-emerald-200 block">নির্ধারিত অ্যালার্ম সময়</span>
+                <span id="rosterAlarmTimeDisplay" class="text-2xl sm:text-3xl font-bold font-inter text-amber-300 tracking-wider">05:00 PM</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="playAlarmChime()" class="px-3.5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow transition">
+                  <i class="fa-solid fa-bell"></i>
+                  <span>অ্যালার্ম বাজান</span>
+                </button>
+                <button onclick="openEditAlarmModal()" class="px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 border border-white/25 transition">
+                  <i class="fa-solid fa-pen-to-square"></i>
+                  <span>অ্যালার্ম সময় এডিট</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: ADMIN ACCOUNT & FULL CONTROL PANEL -->
+      <section id="view-admin" class="hidden space-y-4">
+        <div class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center text-xl font-bold">
+              <i class="fa-solid fa-user-shield"></i>
+            </div>
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold">অ্যাডমিন অ্যাকাউন্ট ও অ্যাপ কন্ট্রোল</h2>
+              <p class="text-xs text-slate-300">সম্পূর্ণ সিস্টেম, বাজার খাতা, রোস্টার, পণ্য, কাউন্টার এবং ব্যাকআপ নিয়ন্ত্রণ কেন্দ্র</p>
+            </div>
+          </div>
+          <button onclick="logoutAdminToCounter()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold flex items-center gap-2 transition">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span>অ্যাডমিন লক করুন</span>
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl p-2 border border-slate-200 shadow-sm flex items-center gap-1.5 overflow-x-auto">
+          <button onclick="switchAdminTab('products')" id="atab-products" class="admin-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap bg-indigo-600 text-white">
+            <i class="fa-solid fa-box-open mr-1.5"></i>পণ্য (ছবি ও AI)
+          </button>
+          <button onclick="switchAdminTab('customers')" id="atab-customers" class="admin-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap text-slate-600 hover:bg-slate-100">
+            <i class="fa-solid fa-users mr-1.5"></i>কাস্টমার ও বাকি
+          </button>
+          <button onclick="switchAdminTab('bills')" id="atab-bills" class="admin-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap text-slate-600 hover:bg-slate-100">
+            <i class="fa-solid fa-file-invoice-dollar mr-1.5"></i>বিল ও রিপোর্ট
+          </button>
+          <button onclick="enterBazarKhataWithPassword()" id="atab-bazar" class="admin-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap text-slate-600 hover:bg-slate-100">
+            <i class="fa-solid fa-lock text-amber-500 mr-1"></i>দৈনিক বাজার খাতা
+          </button>
+          <button onclick="enterRosterWithPassword('roster-ctrl')" id="atab-roster-ctrl" class="admin-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap text-slate-600 hover:bg-slate-100">
+            <i class="fa-solid fa-lock text-amber-500 mr-1"></i>রোস্টার কন্ট্রোল
+          </button>
+          <button onclick="switchAdminTab('counters')" id="atab-counters" class="admin-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap text-slate-600 hover:bg-slate-100">
+            <i class="fa-solid fa-cash-register mr-1.5"></i>কাউন্টার অ্যাড
+          </button>
+          <button onclick="switchAdminTab('branding')" id="atab-branding" class="admin-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap text-slate-600 hover:bg-slate-100">
+            <i class="fa-solid fa-palette mr-1.5"></i>পাসওয়ার্ড/নাম ও লোগো
+          </button>
+          <button onclick="switchAdminTab('backup')" id="atab-backup" class="admin-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap text-slate-600 hover:bg-slate-100">
+            <i class="fa-solid fa-database mr-1.5"></i>ব্যাকআপ/রিস্টোর ও Firebase
+          </button>
+        </div>
+
+        <!-- TAB 1: PRODUCTS -->
+        <div id="admin-panel-products" class="admin-panel space-y-4">
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h3 class="font-bold text-slate-800 text-base">নতুন পণ্য যোগ / আপডেট করুন</h3>
+              <button type="button" onclick="aiAutoFillProduct()" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>AI অটো কোড ও তথ্য জেনারেটর</span>
+              </button>
+            </div>
+            <form onsubmit="saveProductForm(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 desktop-grid-force">
+              <input type="hidden" id="prodEditId" />
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">পণ্যের নাম *</label>
+                <input type="text" id="prodName" required placeholder="যেমন: মিনিকেট চাল ৫ কেজি" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">বারকোড / পণ্য কোড *</label>
+                <input type="text" id="prodCode" required placeholder="যেমন: 1001" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-inter" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">ক্যাটাগরি</label>
+                <input type="text" id="prodCategory" placeholder="মুদি / পানীয় / কসমেটিকস" value="সাধারণ পণ্য" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">বিক্রয় মূল্য (৳) *</label>
+                <input type="number" id="prodPrice" required min="1" placeholder="380" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-inter" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">ক্রয় মূল্য (৳)</label>
+                <input type="number" id="prodBuyPrice" min="0" placeholder="350" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-inter" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">স্টক পরিমাণ</label>
+                <input type="number" id="prodStock" value="50" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-inter" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">পণ্যের ছবি আপলোড (ঐচ্ছিক)</label>
+                <input type="file" id="prodImageFile" accept="image/*" onchange="handleProductImageUpload(event)" class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700" />
+                <input type="hidden" id="prodImageData" />
+              </div>
+              <div class="flex items-end gap-2">
+                <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow transition">
+                  <i class="fa-solid fa-plus mr-1"></i> পণ্য সেভ করুন
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+              <h4 class="font-bold text-slate-800 text-sm">সংরক্ষিত পণ্য তালিকা</h4>
+              <span id="adminTotalProductsCount" class="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700">0 টি পণ্য</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b">
+                    <th class="py-2.5 px-3">ছবি</th>
+                    <th class="py-2.5 px-3">কোড</th>
+                    <th class="py-2.5 px-3">পণ্যের নাম</th>
+                    <th class="py-2.5 px-3">ক্যাটাগরি</th>
+                    <th class="py-2.5 px-3">বিক্রয় মূল্য</th>
+                    <th class="py-2.5 px-3">স্টক</th>
+                    <th class="py-2.5 px-3 text-right">অ্যাকশন</th>
+                  </tr>
+                </thead>
+                <tbody id="adminProductsTableBody" class="divide-y divide-slate-200"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: CUSTOMERS -->
+        <div id="admin-panel-customers" class="admin-panel hidden space-y-4">
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-800 text-base mb-3">নতুন কাস্টমার যোগ করুন</h3>
+            <form onsubmit="saveCustomerForm(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 desktop-grid-force">
+              <input type="text" id="custName" required placeholder="কাস্টমারের নাম *" class="px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              <input type="text" id="custPhone" required placeholder="মোবাইল নম্বর *" class="px-3 py-2 rounded-xl border border-slate-300 text-sm font-inter" />
+              <input type="number" id="custInitialDue" placeholder="পূর্বের বাকি (৳)" value="0" class="px-3 py-2 rounded-xl border border-slate-300 text-sm font-inter" />
+              <button type="submit" class="py-2 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm">
+                <i class="fa-solid fa-user-plus mr-1"></i> কাস্টমার সেভ
+              </button>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 bg-slate-50 border-b border-slate-200">
+              <h4 class="font-bold text-slate-800 text-sm">কাস্টমার ও বকেয়া হিসাব</h4>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b">
+                    <th class="py-2.5 px-4">নাম</th>
+                    <th class="py-2.5 px-4">মোবাইল</th>
+                    <th class="py-2.5 px-4">বর্তমান বাকি (৳)</th>
+                    <th class="py-2.5 px-4 text-right">বাকি জমা / অ্যাকশন</th>
+                  </tr>
+                </thead>
+                <tbody id="adminCustomersTableBody" class="divide-y divide-slate-200"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: BILLS -->
+        <div id="admin-panel-bills" class="admin-panel hidden space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <h4 class="font-bold text-slate-800 text-base">সকল বিক্রির বিল ও রিপোর্ট</h4>
+              <div class="flex items-center gap-2">
+                <input type="date" id="billFilterDate" onchange="renderAdminBillsTable()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-inter" />
+                <button onclick="document.getElementById('billFilterDate').value=''; renderAdminBillsTable();" class="px-2.5 py-1.5 rounded-xl bg-slate-200 text-xs font-semibold">সব তারিখ</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b">
+                    <th class="py-2.5 px-3">বিল নং</th>
+                    <th class="py-2.5 px-3">তারিখ ও সময়</th>
+                    <th class="py-2.5 px-3">কাউন্টার</th>
+                    <th class="py-2.5 px-3">কাস্টমার</th>
+                    <th class="py-2.5 px-3">মোট বিল</th>
+                    <th class="py-2.5 px-3">জমা / বাকি</th>
+                    <th class="py-2.5 px-3 text-right">রিসিট / ডিলিট</th>
+                  </tr>
+                </thead>
+                <tbody id="adminBillsTableBody" class="divide-y divide-slate-200"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: DAILY BAZAR KHATA -->
+        <div id="admin-panel-bazar" class="admin-panel hidden space-y-4">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mobile-two-col">
+            <div class="bg-gradient-to-br from-emerald-50 to-emerald-100/70 border border-emerald-200 rounded-2xl p-4">
+              <span class="text-xs font-bold text-emerald-700 block">মোট কাঁচা বাজার (৳)</span>
+              <p id="bazarSumKacha" class="text-xl sm:text-2xl font-bold text-emerald-900 font-inter mt-1">৳ 0</p>
+              <span class="text-[11px] text-emerald-600">সবজি, মাছ, মাংস ইত্যাদি</span>
+            </div>
+            <div class="bg-gradient-to-br from-amber-50 to-amber-100/70 border border-amber-200 rounded-2xl p-4">
+              <span class="text-xs font-bold text-amber-700 block">মোট মুদি বাজার (৳)</span>
+              <p id="bazarSumMudi" class="text-xl sm:text-2xl font-bold text-amber-900 font-inter mt-1">৳ 0</p>
+              <span class="text-[11px] text-amber-600">চাল, ডাল, তেল, মসলা</span>
+            </div>
+            <div class="bg-gradient-to-br from-indigo-50 to-indigo-100/70 border border-indigo-200 rounded-2xl p-4">
+              <span class="text-xs font-bold text-indigo-700 block">সর্বমোট বাজার খরচ (৳)</span>
+              <p id="bazarSumGrand" class="text-xl sm:text-2xl font-bold text-indigo-900 font-inter mt-1">৳ 0</p>
+              <span class="text-[11px] text-indigo-600">কাঁচা + মুদি মোট</span>
+            </div>
+            <div class="bg-gradient-to-br from-slate-100 to-slate-200/70 border border-slate-300 rounded-2xl p-4">
+              <span class="text-xs font-bold text-slate-700 block">মোট বাজার এন্ট্রি</span>
+              <p id="bazarSumCount" class="text-xl sm:text-2xl font-bold text-slate-900 font-inter mt-1">0 টি</p>
+              <span class="text-[11px] text-slate-600">ফিল্টারকৃত হিসাব</span>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-800 text-base mb-3 flex items-center gap-2">
+              <i class="fa-solid fa-pen-to-square text-emerald-600"></i>
+              <span>দৈনিক বাজার খাতা এন্ট্রি ফর্ম</span>
+            </h3>
+            <form onsubmit="addBazarEntry(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 desktop-grid-force">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">তারিখ *</label>
+                <input type="date" id="bazarDate" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-inter" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">বাজারকারীর নাম *</label>
+                <input type="text" id="bazarBuyer" required placeholder="যেমন: করিম মিয়া" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div class="lg:col-span-2">
+                <label class="block text-xs font-bold text-slate-600 mb-1">বাজারের বিবরণ *</label>
+                <input type="text" id="bazarDesc" required placeholder="রুই মাছ, আলু, পেঁয়াজ, তেল..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-emerald-700 mb-1">কাঁচা বাজার (৳)</label>
+                <input type="number" id="bazarKacha" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50/40 text-sm font-bold font-inter" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-amber-700 mb-1">মুদি বাজার (৳)</label>
+                <input type="number" id="bazarMudi" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/40 text-sm font-bold font-inter" />
+              </div>
+              <div class="sm:col-span-2 lg:col-span-6 flex justify-end">
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow transition flex items-center gap-2">
+                  <i class="fa-solid fa-floppy-disk"></i>
+                  <span>বাজার হিসাব সেভ করুন</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <h4 class="font-bold text-slate-800 text-sm">দৈনিক বাজার তালিকা</h4>
+              <div class="flex flex-wrap items-center gap-2">
+                <input type="date" id="bazarFilterDate" onchange="renderBazarKhata()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-inter" />
+                <input type="text" id="bazarFilterBuyer" oninput="renderBazarKhata()" placeholder="বাজারকারীর নাম ফিল্টার..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
+                <button onclick="resetBazarFilters()" class="px-2.5 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-xs font-semibold">রিসেট</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b">
+                    <th class="py-2.5 px-3">তারিখ</th>
+                    <th class="py-2.5 px-3">বাজারকারী</th>
+                    <th class="py-2.5 px-3">বিবরণ</th>
+                    <th class="py-2.5 px-3 text-emerald-700">কাঁচা বাজার</th>
+                    <th class="py-2.5 px-3 text-amber-700">মুদি বাজার</th>
+                    <th class="py-2.5 px-3 font-bold">মোট খরচ</th>
+                    <th class="py-2.5 px-3 text-right">ডিলিট</th>
+                  </tr>
+                </thead>
+                <tbody id="bazarTableBody" class="divide-y divide-slate-200"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: ROSTER CONTROL (Add Shift requires Password) -->
+        <div id="admin-panel-roster-ctrl" class="admin-panel hidden space-y-4">
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-800 text-base mb-3 flex items-center gap-2">
+              <i class="fa-solid fa-lock text-amber-500 text-sm"></i>
+              <span>নতুন শিফট ডিউটি যোগ করুন (পাসওয়ার্ড প্রযোজ্য)</span>
+            </h3>
+            <form onsubmit="addRosterShiftWithPassword(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 desktop-grid-force">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">কর্মীর নাম *</label>
+                <input type="text" id="rostStaffName" required placeholder="যেমন: রাকিব হাসান" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">পদবী / রোল *</label>
+                <input type="text" id="rostRole" required placeholder="সেলস ও ক্যাশিয়ার" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">শিফট সময় *</label>
+                <input type="text" id="rostTime" required placeholder="সকাল ৯:০০ - বিকাল ৫:০০" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">স্থান (দোকান / বাসা)</label>
+                <select id="rostLocation" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                  <option value="মেইন দোকান">মেইন দোকান</option>
+                  <option value="বাসা / মেস">বাসা / মেস</option>
+                  <option value="দোকান ও ডেলিভারি">দোকান ও ডেলিভারি</option>
+                </select>
+              </div>
+              <div class="flex items-end">
+                <button type="submit" class="w-full py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">
+                  <i class="fa-solid fa-plus mr-1"></i> শিফট যোগ করুন
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3">
+            <h3 class="font-bold text-slate-800 text-base">দোকান / বাসার তথ্য ও অ্যালার্ম সেটিংস</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 desktop-grid-force">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">দোকানের ঠিকানা ও তথ্য</label>
+                <input type="text" id="adminShopInfoInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">বাসার ঠিকানা ও তথ্য</label>
+                <input type="text" id="adminHomeInfoInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">ডিউটি অ্যালার্ম সময়</label>
+                <input type="time" id="adminAlarmTimeInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-inter" />
+              </div>
+            </div>
+            <button onclick="saveRosterMetaSettings()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm">
+              তথ্য ও অ্যালার্ম সেভ করুন
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 bg-slate-50 border-b border-slate-200">
+              <h4 class="font-bold text-slate-800 text-sm">রোস্টার শিফট নিয়ন্ত্রণ</h4>
+            </div>
+            <div id="adminRosterManageList" class="divide-y divide-slate-200"></div>
+          </div>
+        </div>
+
+        <!-- TAB 6: POS COUNTERS (Add Counter requires Password) -->
+        <div id="admin-panel-counters" class="admin-panel hidden space-y-4">
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-800 text-base mb-3 flex items-center gap-2">
+              <i class="fa-solid fa-lock text-amber-500 text-sm"></i>
+              <span>নতুন পজ (POS) কাউন্টার অ্যাকাউন্ট তৈরি করুন (পাসওয়ার্ড প্রযোজ্য)</span>
+            </h3>
+            <form onsubmit="addNewCounterWithPassword(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3 desktop-grid-force">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">কাউন্টারের নাম *</label>
+                <input type="text" id="newCounterName" required placeholder="যেমন: পজ কাউন্টার ৩" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">অপারেটরের নাম *</label>
+                <input type="text" id="newCounterOperator" required placeholder="যেমন: সুমন আহমেদ" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div class="flex items-end">
+                <button type="submit" class="w-full py-2 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm">
+                  <i class="fa-solid fa-plus mr-1"></i> কাউন্টার যোগ করুন
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 bg-slate-50 border-b border-slate-200">
+              <h4 class="font-bold text-slate-800 text-sm">সক্রিয় পজ কাউন্টার তালিকা</h4>
+            </div>
+            <div id="adminCountersList" class="divide-y divide-slate-200"></div>
+          </div>
+        </div>
+
+        <!-- TAB 7: BRANDING, LOGO & PASSWORD (Password Change & Logo Add require Password) -->
+        <div id="admin-panel-branding" class="admin-panel hidden space-y-4">
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-4">
+            <h3 class="font-bold text-slate-800 text-base border-b pb-2">অ্যাপের নাম, সাব-হেডিং, লোগো ও পাসওয়ার্ড পরিবর্তন</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 desktop-grid-force">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">প্রতিষ্ঠান / অ্যাপের নাম</label>
+                <input type="text" id="setAppTitleInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">নামের নিচের সাব-হেডিং</label>
+                <input type="text" id="setAppSubtitleInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">কল অ্যাপ ফোন নম্বর</label>
+                <input type="text" id="setCallPhoneInput" placeholder="+8801700000000" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-inter" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">হোয়াটসঅ্যাপ নম্বর (Country Code সহ, '+' ছাড়া)</label>
+                <input type="text" id="setWhatsappPhoneInput" placeholder="8801700000000" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-inter" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-rose-700 mb-1">নতুন পাসওয়ার্ড দিন (পরিবর্তনে পাসওয়ার্ড যাচাই হবে)</label>
+                <input type="text" id="setAdminPassInput" placeholder="নতুন পাসওয়ার্ড লিখুন" class="w-full px-3 py-2 rounded-xl border border-rose-300 bg-rose-50/30 text-sm font-bold font-inter" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">অ্যাপের লোগো আপলোড করুন (পাসওয়ার্ড লাগবে)</label>
+                <div class="flex items-center gap-3">
+                  <input type="file" id="logoFileInput" accept="image/*" onchange="handleAppLogoUploadWithPassword(event)" class="text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700" />
+                  <button type="button" onclick="removeAppLogoWithPassword()" class="text-xs text-rose-600 hover:underline">লোগো মুছুন</button>
+                </div>
+              </div>
+            </div>
+            <button onclick="saveBrandingSettingsWithPassword()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow">
+              <i class="fa-solid fa-check mr-1"></i> সেটিংস ও পাসওয়ার্ড সেভ করুন
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 8: BACKUP & FIREBASE -->
+        <div id="admin-panel-backup" class="admin-panel hidden space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 desktop-grid-force">
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3">
+              <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                <i class="fa-solid fa-file-export text-indigo-600"></i>
+                <span>১০০% নির্ভুল JSON ব্যাকআপ ও রিস্টোর</span>
+              </h3>
+              <p class="text-xs text-slate-500">আপনার সকল পণ্য, বিল, কাস্টমার, দৈনিক বাজার খাতা ও রোস্টার ডাটা ফাইল হিসেবে সংরক্ষণ বা রিস্টোর করুন।</p>
+              <div class="flex flex-wrap gap-3 pt-2">
+                <button onclick="downloadJsonBackup()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm flex items-center gap-2 shadow-sm">
+                  <i class="fa-solid fa-download"></i>
+                  <span>ব্যাকআপ ডাউনলোড (.json)</span>
+                </button>
+                <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm flex items-center gap-2 shadow-sm">
+                  <i class="fa-solid fa-upload"></i>
+                  <span>ব্যাকআপ রিস্টোর করুন</span>
+                  <input type="file" accept=".json" onchange="restoreJsonBackup(event)" class="hidden" />
+                </label>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                  <i class="fa-solid fa-fire text-amber-500"></i>
+                  <span>Firebase অনলাইন লাইভ সিস্টেম</span>
+                </h3>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="firebaseEnableToggle" class="w-4 h-4 accent-indigo-600" />
+                  <span class="text-xs font-bold text-slate-700">লাইভ সিঙ্ক চালু</span>
+                </label>
+              </div>
+              <p class="text-xs text-slate-500">Firebase Realtime Database Config JSON নিচে পেস্ট করে সেভ করলে সব কম্পিউটার ও মোবাইলে লাইভ সিঙ্ক হবে।</p>
+              <textarea id="firebaseConfigInput" rows="4" placeholder='{"apiKey": "...", "authDomain": "...", "databaseURL": "https://your-app.firebaseio.com", "projectId": "..."}' class="w-full p-2.5 rounded-xl border border-slate-300 text-xs font-inter bg-slate-50"></textarea>
+              <button onclick="saveFirebaseConfig()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm">
+                Firebase কোড সেভ ও কানেক্ট করুন
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODALS -->
+  <div id="passwordModal" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-key"></i>
+        </div>
+        <div>
+          <h3 id="passwordModalTitle" class="font-bold text-slate-800 text-base">পাসওয়ার্ড দিন</h3>
+          <p id="passwordModalDesc" class="text-xs text-slate-500">এই কাজের জন্য পাসওয়ার্ড প্রয়োজন (ডিফল্ট: 1234)</p>
+        </div>
+      </div>
+      <input type="password" id="passwordModalInput" onkeyup="if(event.key==='Enter') submitPasswordModal()" placeholder="পাসওয়ার্ড লিখুন..." class="w-full px-3.5 py-2.5 rounded-xl border-2 border-indigo-200 focus:border-indigo-600 focus:outline-none text-center text-lg font-bold tracking-widest font-inter" />
+      <div class="flex justify-end gap-2">
+        <button onclick="cancelPasswordModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">বাতিল</button>
+        <button onclick="submitPasswordModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">নিশ্চিত করুন</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="accountSwitchModal" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b pb-2.5">
+        <h3 class="font-bold text-slate-800 text-base">অ্যাকাউন্ট নির্বাচন করুন</h3>
+        <button onclick="closeModal('accountSwitchModal')" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-2.5">
+        <button onclick="switchToAdminAccount()" class="w-full p-3.5 rounded-xl border-2 border-slate-800 bg-slate-900 text-white flex items-center justify-between hover:bg-slate-800 transition">
+          <div class="flex items-center gap-3 text-left">
+            <i class="fa-solid fa-user-shield text-amber-400 text-xl"></i>
+            <div>
+              <p class="font-bold text-sm">অ্যাডমিন অ্যাকাউন্ট (Full Control)</p>
+              <p class="text-xs text-slate-300">সব মেনু, বাজার খাতা, রোস্টার ও ডিলিট অনুমতি</p>
+            </div>
+          </div>
+          <i class="fa-solid fa-chevron-right text-xs"></i>
+        </button>
+        <div class="pt-1">
+          <p class="text-xs font-bold text-slate-500 mb-2">পজ কাউন্টার অ্যাকাউন্টসমূহ:</p>
+          <div id="modalCountersList" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="pendingBillsModal" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b pb-2.5">
+        <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+          <i class="fa-solid fa-pause-circle text-amber-500"></i>
+          <span>পেন্ডিং (Hold) বিল তালিকা</span>
+        </h3>
+        <button onclick="closeModal('pendingBillsModal')" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="pendingBillsModalList" class="space-y-2.5 max-h-80 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <div id="posHistoryModal" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b pb-2.5">
+        <h3 class="font-bold text-slate-800 text-base">সাম্প্রতিক বিলসমূহ (রিসিট ও ডিলিট)</h3>
+        <button onclick="closeModal('posHistoryModal')" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="posHistoryModalList" class="space-y-2 max-h-96 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <div id="receiptModal" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div id="receiptPrintArea" class="text-slate-900 text-xs space-y-2 font-mono"></div>
+      <div class="flex gap-2 pt-2 border-t">
+        <button onclick="window.print()" class="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-print"></i> প্রিন্ট করুন
+        </button>
+        <button onclick="closeModal('receiptModal')" class="flex-1 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs">
+          বন্ধ করুন
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="editAlarmModal" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <h3 class="font-bold text-slate-800 text-base">ডিউটি অ্যালার্ম সময় পরিবর্তন</h3>
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">নতুন অ্যালার্ম সময় নির্বাচন করুন</label>
+        <input type="time" id="quickAlarmTimeInput" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-base font-bold font-inter" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('editAlarmModal')" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">বাতিল</button>
+        <button onclick="saveQuickAlarmTime()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">সেভ করুন</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="whatsappModal" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b pb-2">
+        <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+          <i class="fa-brands fa-whatsapp text-emerald-600 text-xl"></i>
+          <span>হোয়াটসঅ্যাপ মেসেজ পাঠান</span>
+        </h3>
+        <button onclick="closeModal('whatsappModal')" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">প্রাপকের নম্বর (Country code সহ)</label>
+          <input type="text" id="waTargetPhone" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-inter" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">মেসেজ লিখুন বা টেমপ্লেট বেছে নিন</label>
+          <textarea id="waMessageText" rows="4" class="w-full p-2.5 rounded-xl border border-slate-300 text-sm"></textarea>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="fillWaTemplate('sales')" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold">আজকের বিক্রি রিপোর্ট</button>
+          <button type="button" onclick="fillWaTemplate('roster')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold">আজকের রোস্টার</button>
+          <button type="button" onclick="fillWaTemplate('bazar')" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 text-xs font-semibold">আজকের বাজার খরচ</button>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('whatsappModal')" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">বাতিল</button>
+        <button onclick="launchWhatsAppUrl()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5">
+          <i class="fa-brands fa-whatsapp"></i> পাঠান
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="quickCustomerModal" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-3">
+      <h3 class="font-bold text-slate-800 text-base">নতুন কাস্টমার যোগ করুন</h3>
+      <input type="text" id="qCustName" placeholder="কাস্টমারের নাম" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+      <input type="text" id="qCustPhone" placeholder="মোবাইল নম্বর" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-inter" />
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('quickCustomerModal')" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">বাতিল</button>
+        <button onclick="saveQuickCustomer()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">সেভ করুন</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    const STORAGE_KEY = 'smart_pos_roster_bazar_v2';
+    // SHA-256 hash of default password "1234"
+    const DEFAULT_PASS_HASH = '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4';
+
+    async function sha256(text) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(text);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    const defaultState = {
+      settings: {
+        appTitle: 'আমাদের প্রতিষ্ঠান',
+        appSubtitle: 'একসাথে থাকি, একসাথে কাজ করি',
+        appLogo: '',
+        adminPasswordHash: DEFAULT_PASS_HASH,
+        callPhone: '+8801700000000',
+        whatsappPhone: '8801700000000',
+        screenMode: 'desktop',
+        firebaseEnabled: false,
+        firebaseConfigStr: ''
+      },
+      session: {
+        isAdminUnlocked: false,
+        activeCounterId: 'cnt-1'
+      },
+      counters: [
+        { id: 'cnt-1', name: 'পজ কাউন্টার ১', operator: 'রাকিব হাসান' },
+        { id: 'cnt-2', name: 'পজ কাউন্টার ২', operator: 'তানভীর আহমেদ' }
+      ],
+      products: [
+        { id: 'p-1', code: '1001', name: 'মিনিকেট চাল (৫ কেজি)', category: 'মুদি পণ্য', buyPrice: 340, price: 375, stock: 45, image: '' },
+        { id: 'p-2', code: '1002', name: 'রূপচাঁদা সয়াবিন তেল ২ লিটার', category: 'মুদি পণ্য', buyPrice: 310, price: 335, stock: 30, image: '' },
+        { id: 'p-3', code: '1003', name: 'মসুর ডাল দেশি (১ কেজি)', category: 'মুদি পণ্য', buyPrice: 125, price: 140, stock: 60, image: '' },
+        { id: 'p-4', code: '1004', name: 'প্রাণ ম্যাংগো জুস ২৫০ মি.লি.', category: 'পানীয়', buyPrice: 22, price: 30, stock: 120, image: '' },
+        { id: 'p-5', code: '1005', name: 'লাক্স সাবান ১০০ গ্রাম', category: 'কসমেটিকস', buyPrice: 48, price: 60, stock: 80, image: '' },
+        { id: 'p-6', code: '1006', name: 'চা পাতা প্রিমিয়াম ২০০ গ্রাম', category: 'মুদি পণ্য', buyPrice: 95, price: 115, stock: 50, image: '' }
+      ],
+      customers: [
+        { id: 'c-1', name: 'আব্দুল করিম', phone: '01711223344', due: 450 },
+        { id: 'c-2', name: 'সালমা বেগম', phone: '01819887766', due: 0 }
+      ],
+      bills: [
+        {
+          id: 'INV-1001',
+          date: new Date().toISOString().slice(0, 10),
+          time: '10:30 AM',
+          counterName: 'পজ কাউন্টার ১',
+          customerId: 'walk-in',
+          customerName: 'নগদ কাস্টমার',
+          items: [{ code: '1001', name: 'মিনিকেট চাল (৫ কেজি)', qty: 1, price: 375 }],
+          subTotal: 375,
+          discount: 0,
+          grandTotal: 375,
+          paid: 375,
+          due: 0,
+          isExchange: false
+        }
+      ],
+      pendingBills: [],
+      bazarKhata: [
+        {
+          id: 'bz-1',
+          date: new Date().toISOString().slice(0, 10),
+          buyer: 'করিম মিয়া',
+          desc: 'রুই মাছ, আলু, কাঁচা মরিচ, ধনেপাতা',
+          kacha: 650,
+          mudi: 0
+        },
+        {
+          id: 'bz-2',
+          date: new Date().toISOString().slice(0, 10),
+          buyer: 'রাকিব হাসান',
+          desc: 'পেঁয়াজ, রসুন, হলুদ গুঁড়া ও লবণ',
+          kacha: 180,
+          mudi: 240
+        }
+      ],
+      roster: {
+        shopInfo: 'মেইন রোড বাজার, দোকান নং-১২, ঢাকা। মোবাইল: 01700-000000',
+        homeInfo: 'বাড়ি নং-৪৫, ব্লক-বি, স্টাফ মেস ও বাসা। জরুরি: 01800-000000',
+        alarmTime: '17:00',
+        shifts: [
+          { id: 'sh-1', staffName: 'রাকিব হাসান', role: 'ক্যাশিয়ার ও সেলস', time: 'সকাল ৯:০০ - বিকাল ৫:০০', location: 'মেইন দোকান', isActive: true },
+          { id: 'sh-2', staffName: 'তানভীর আহমেদ', role: 'সেলস ও স্টক', time: 'বিকাল ৫:০০ - রাত ১০:০০', location: 'মেইন দোকান', isActive: false },
+          { id: 'sh-3', staffName: 'করিম মিয়া', role: 'বাজার ও বাসা তদারকি', time: 'সকাল ৮:০০ - দুপুর ২:০০', location: 'বাসা / মেস', isActive: false }
+        ]
+      }
+    };
+
+    let appState = loadState();
+    let currentCart = [];
+    let isExchangeMode = false;
+    let selectedPosCategory = 'সব';
+    let pendingPasswordCallback = null;
+    let pendingCancelCallback = null;
+    let firebaseDbRef = null;
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          return {
+            ...defaultState,
+            ...parsed,
+            settings: { ...defaultState.settings, ...(parsed.settings || {}) },
+            session: { ...defaultState.session, ...(parsed.session || {}) },
+            roster: { ...defaultState.roster, ...(parsed.roster || {}) }
+          };
+        }
+      } catch (e) {
+        console.error('Error loading state:', e);
+      }
+      return JSON.parse(JSON.stringify(defaultState));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        if (appState.settings.firebaseEnabled && firebaseDbRef) {
+          const syncPayload = { ...appState };
+          delete syncPayload.session;
+          firebaseDbRef.set(syncPayload).catch(err => console.warn('Firebase sync error:', err));
+        }
+      } catch (e) {
+        showToast('ডাটা সেভ করতে সমস্যা হয়েছে!', 'error');
+      }
+    }
+
+    function initFirebaseSync() {
+      const dot = document.getElementById('syncDot');
+      const label = document.getElementById('syncLabel');
+      if (!appState.settings.firebaseEnabled || !appState.settings.firebaseConfigStr.trim()) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        label.textContent = 'লোকাল সেভ';
+        return;
+      }
+      try {
+        const cfg = JSON.parse(appState.settings.firebaseConfigStr);
+        if (!firebase.apps.length) {
+          firebase.initializeApp(cfg);
+        }
+        firebaseDbRef = firebase.database().ref('smart_pos_app_data');
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+        label.textContent = 'Firebase লাইভ';
+
+        firebaseDbRef.on('value', (snapshot) => {
+          const remoteData = snapshot.val();
+          if (remoteData) {
+            const currentSession = appState.session;
+            appState = { ...defaultState, ...remoteData, session: currentSession };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            refreshAllUI();
+          }
+          dot.className = 'w-2 h-2 rounded-full bg-sky-400';
+          label.textContent = 'লাইভ সিঙ্ক সক্রিয়';
+        });
+      } catch (err) {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        label.textContent = 'Firebase ত্রুটি';
+      }
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const bg = type === 'error' ? 'bg-rose-600' : type === 'warning' ? 'bg-amber-600' : 'bg-slate-900';
+      toast.className = `${bg} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all transform translate-y-2 opacity-0`;
+      toast.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check text-emerald-400'}"></i><span>${msg}</span>`;
+      container.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        toast.classList.add('opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    // Password Prompt System (Always verifies password when explicitly required)
+    function requestAdminPassword(title, desc, onSuccess, onCancel = null) {
+      document.getElementById('passwordModalTitle').textContent = title;
+      document.getElementById('passwordModalDesc').textContent = desc;
+      const input = document.getElementById('passwordModalInput');
+      input.value = '';
+      pendingPasswordCallback = onSuccess;
+      pendingCancelCallback = onCancel;
+      document.getElementById('passwordModal').classList.remove('hidden');
+      setTimeout(() => input.focus(), 100);
+    }
+
+    function cancelPasswordModal() {
+      closeModal('passwordModal');
+      if (typeof pendingCancelCallback === 'function') {
+        pendingCancelCallback();
+      }
+      pendingPasswordCallback = null;
+      pendingCancelCallback = null;
+    }
+
+    async function submitPasswordModal() {
+      const entered = document.getElementById('passwordModalInput').value;
+      const enteredHash = await sha256(entered);
+      if (enteredHash === appState.settings.adminPasswordHash) {
+        const cb = pendingPasswordCallback;
+        pendingPasswordCallback = null;
+        pendingCancelCallback = null;
+        closeModal('passwordModal');
+        if (typeof cb === 'function') cb();
+      } else {
+        showToast('ভুল পাসওয়ার্ড! আবার চেষ্টা করুন।', 'error');
+        document.getElementById('passwordModalInput').value = '';
+        document.getElementById('passwordModalInput').focus();
+      }
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // 1. Enter Roster with Password
+    function enterRosterWithPassword(subTab = null) {
+      requestAdminPassword(
+        'রোস্টার পাসওয়ার্ড যাচাই',
+        'রোস্টারে প্রবেশ করতে পাসওয়ার্ড দিন (ডিফল্ট: 1234)',
+        () => {
+          if (subTab === 'roster-ctrl') {
+            switchView('admin');
+            switchAdminTab('roster-ctrl');
+          } else {
+            switchView('roster');
+          }
+          showToast('রোস্টার মেনু আনলক হয়েছে');
+        }
+      );
+    }
+
+    // 2. Enter Daily Bazar Khata with Password
+    function enterBazarKhataWithPassword() {
+      requestAdminPassword(
+        'দৈনিক বাজার খাতা পাসওয়ার্ড',
+        'দৈনিক বাজার খাতায় ঢুকতে পাসওয়ার্ড দিন (ডিফল্ট: 1234)',
+        () => {
+          switchView('admin');
+          switchAdminTab('bazar');
+          showToast('দৈনিক বাজার খাতা আনলক হয়েছে');
+        }
+      );
+    }
+
+    // Screen Mode Switcher
+    function setScreenMode(mode) {
+      appState.settings.screenMode = mode;
+      saveState();
+      const wrapper = document.getElementById('appContainer');
+      const btnMob = document.getElementById('btnMobileView');
+      const btnDesk = document.getElementById('btnDesktopView');
+
+      if (mode === 'mobile') {
+        wrapper.classList.add('mobile-frame-active');
+        btnMob.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-indigo-600 text-white shadow';
+        btnDesk.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-300 hover:text-white';
+      } else {
+        wrapper.classList.remove('mobile-frame-active');
+        btnDesk.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-indigo-600 text-white shadow';
+        btnMob.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-300 hover:text-white';
+      }
+    }
+
+    function switchView(viewName) {
+      ['home', 'pos', 'roster', 'admin'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.add('hidden');
+      });
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.className = 'nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 whitespace-nowrap transition bg-slate-800/70 text-slate-300 hover:bg-slate-800 hover:text-white';
+      });
+
+      document.getElementById(`view-${viewName}`).classList.remove('hidden');
+      const activeNav = document.getElementById(`nav-${viewName}`);
+      if (activeNav) {
+        activeNav.className = 'nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 whitespace-nowrap transition bg-indigo-600 text-white shadow';
+      }
+
+      if (viewName === 'pos') {
+        setTimeout(() => document.getElementById('posBarcodeInput')?.focus(), 100);
+      }
+      refreshAllUI();
+    }
+
+    function accessAdminSection(subTab) {
+      if (appState.session.isAdminUnlocked) {
+        switchView('admin');
+        switchAdminTab(subTab);
+      } else {
+        requestAdminPassword('অ্যাডমিন অ্যাকাউন্ট লগইন', 'অ্যাডমিন কন্ট্রোলে প্রবেশ করতে পাসওয়ার্ড দিন', () => {
+          appState.session.isAdminUnlocked = true;
+          saveState();
+          updateRoleIndicators();
+          switchView('admin');
+          switchAdminTab(subTab);
+          showToast('অ্যাডমিন অ্যাকাউন্ট আনলক হয়েছে');
+        });
+      }
+    }
+
+    function updateRoleIndicators() {
+      const isAdmin = appState.session.isAdminUnlocked;
+      const badgeBtn = document.getElementById('roleBadgeBtn');
+      const badgeIcon = document.getElementById('roleBadgeIcon');
+      const badgeText = document.getElementById('roleBadgeText');
+      const posLockIcon = document.getElementById('posAdminLockIcon');
+      const posLockText = document.getElementById('posAdminLockText');
+      const posPermNotice = document.getElementById('posPermissionNotice');
+      const activeCounter = appState.counters.find(c => c.id === appState.session.activeCounterId) || appState.counters[0];
+
+      if (isAdmin) {
+        badgeBtn.className = 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow transition';
+        badgeIcon.className = 'fa-solid fa-user-shield';
+        badgeText.textContent = 'অ্যাডমিন অ্যাকাউন্ট';
+        posLockIcon.className = 'fa-solid fa-unlock text-emerald-400';
+        posLockText.textContent = 'অ্যাডমিন আনলকড (লক করুন)';
+        posPermNotice.innerHTML = '<i class="fa-solid fa-shield-check text-emerald-600 mr-1"></i>অ্যাডমিন মোড';
+      } else {
+        badgeBtn.className = 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-slate-950 shadow transition';
+        badgeIcon.className = 'fa-solid fa-cash-register';
+        badgeText.textContent = activeCounter ? activeCounter.name : 'পজ কাউন্টার';
+        posLockIcon.className = 'fa-solid fa-lock text-amber-400';
+        posLockText.textContent = 'পজ অ্যাডমিন আনলক';
+        posPermNotice.innerHTML = '<i class="fa-solid fa-lock text-amber-600 mr-1"></i>অপারেটর মোড';
+      }
+    }
+
+    function openAccountModal() {
+      const list = document.getElementById('modalCountersList');
+      list.innerHTML = appState.counters.map(c => `
+        <button onclick="switchToCounterAccount('${c.id}')" class="w-full p-3 rounded-xl border ${!appState.session.isAdminUnlocked && appState.session.activeCounterId === c.id ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200 hover:bg-slate-50'} flex items-center justify-between text-left transition">
+          <div class="flex items-center gap-3">
+            <i class="fa-solid fa-cash-register text-indigo-600"></i>
+            <div>
+              <p class="font-bold text-sm text-slate-800">${c.name}</p>
+              <p class="text-xs text-slate-500">অপারেটর: ${c.operator}</p>
+            </div>
+          </div>
+          <span class="text-xs font-bold text-indigo-600">প্রবেশ করুন</span>
+        </button>
+      `).join('');
+      document.getElementById('accountSwitchModal').classList.remove('hidden');
+    }
+
+    function switchToAdminAccount() {
+      closeModal('accountSwitchModal');
+      accessAdminSection('products');
+    }
+
+    function switchToCounterAccount(counterId) {
+      appState.session.isAdminUnlocked = false;
+      appState.session.activeCounterId = counterId;
+      saveState();
+      closeModal('accountSwitchModal');
+      if (!document.getElementById('view-admin').classList.contains('hidden')) switchView('pos');
+      refreshAllUI();
+      showToast('পজ কাউন্টার অ্যাকাউন্ট চালু হয়েছে');
+    }
+
+    function logoutAdminToCounter() {
+      appState.session.isAdminUnlocked = false;
+      saveState();
+      switchView('home');
+      showToast('অ্যাডমিন অ্যাকাউন্ট লক করা হয়েছে');
+    }
+
+    function togglePosAdminMode() {
+      if (appState.session.isAdminUnlocked) {
+        appState.session.isAdminUnlocked = false;
+        saveState();
+        updateRoleIndicators();
+        showToast('পজ অ্যাডমিন মোড লক করা হয়েছে');
+      } else {
+        requestAdminPassword('পজ অ্যাডমিন আনলক', 'পজের ভেতর থেকে অ্যাডমিন কন্ট্রোল চালু করতে পাসওয়ার্ড দিন', () => {
+          appState.session.isAdminUnlocked = true;
+          saveState();
+          updateRoleIndicators();
+          showToast('পজ অ্যাডমিন আনলক হয়েছে');
+        });
+      }
+    }
+
+    function changeActiveCounter(counterId) {
+      appState.session.activeCounterId = counterId;
+      saveState();
+      updateRoleIndicators();
+      showToast('কাউন্টার পরিবর্তন করা হয়েছে');
+    }
+
+    // POS BILLING
+    function handleBarcodeKeyup(e) {
+      if (e.key === 'Enter') {
+        const code = e.target.value.trim();
+        if (!code) return;
+        const product = appState.products.find(p => p.code.toLowerCase() === code.toLowerCase());
+        if (product) {
+          addToCart(product.id);
+          e.target.value = '';
+        } else {
+          showToast(`কোড "${code}" পাওয়া যায়নি!`, 'error');
+        }
+      }
+    }
+
+    function renderPosCategories() {
+      const cats = ['সব', ...new Set(appState.products.map(p => p.category || 'সাধারণ'))];
+      document.getElementById('posCategoryPills').innerHTML = cats.map(c => `
+        <button onclick="selectedPosCategory='${c}'; renderPosProducts();" class="px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition ${selectedPosCategory === c ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+          ${c}
+        </button>
+      `).join('');
+    }
+
+    function renderPosProducts() {
+      renderPosCategories();
+      const query = (document.getElementById('posSearchInput')?.value || '').toLowerCase();
+      const filtered = appState.products.filter(p => {
+        const matchCat = selectedPosCategory === 'সব' || p.category === selectedPosCategory;
+        const matchQuery = p.name.toLowerCase().includes(query) || p.code.toLowerCase().includes(query);
+        return matchCat && matchQuery;
+      });
+      const grid = document.getElementById('posProductGrid');
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="col-span-full text-center py-10 text-slate-400 text-sm">কোনো পণ্য পাওয়া যায়নি</div>`;
+        return;
+      }
+      grid.innerHTML = filtered.map(p => `
+        <div onclick="addToCart('${p.id}')" class="cursor-pointer bg-white rounded-2xl p-3 border border-slate-200 hover:border-indigo-500 shadow-xs hover:shadow-md transition flex flex-col justify-between group">
+          <div>
+            <div class="flex items-center justify-between gap-1 mb-2">
+              <span class="text-[11px] font-bold font-inter px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">#${p.code}</span>
+              <span class="text-[11px] font-semibold ${p.stock > 5 ? 'text-emerald-600' : 'text-rose-600'}">স্টক: ${p.stock}</span>
+            </div>
+            ${p.image ? `<img src="${p.image}" alt="${p.name}" class="w-full h-20 object-cover rounded-xl mb-2" />` : ''}
+            <h4 class="font-bold text-slate-800 text-xs sm:text-sm line-clamp-2 group-hover:text-indigo-600">${p.name}</h4>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
+            <span class="font-bold text-indigo-700 font-inter text-sm">৳ ${p.price}</span>
+            <span class="w-7 h-7 rounded-lg bg-indigo-50 group-hover:bg-indigo-600 text-indigo-600 group-hover:text-white flex items-center justify-center text-xs transition">
+              <i class="fa-solid fa-plus"></i>
+            </span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addToCart(productId) {
+      const prod = appState.products.find(p => p.id === productId);
+      if (!prod) return;
+      const qtyDelta = isExchangeMode ? -1 : 1;
+      const existing = currentCart.find(item => item.productId === productId);
+      if (existing) {
+        existing.qty += qtyDelta;
+        if (existing.qty === 0) currentCart = currentCart.filter(i => i.productId !== productId);
+      } else {
+        currentCart.push({ productId: prod.id, code: prod.code, name: prod.name, price: Number(prod.price), qty: qtyDelta });
+      }
+      renderCart();
+    }
+
+    function updateCartQty(productId, delta) {
+      const item = currentCart.find(i => i.productId === productId);
+      if (!item) return;
+      const nextQty = item.qty + delta;
+      if (nextQty === 0) {
+        removeCartItemWithPermission(productId);
+        return;
+      }
+      if (!isExchangeMode && nextQty < 0) {
+        showToast('নেগেটিভ পরিমাণের জন্য এক্সচেঞ্জ মোড চালু করুন', 'warning');
+        return;
+      }
+      item.qty = nextQty;
+      renderCart();
+    }
+
+    // 3. Bill Entry Delete Requires Password
+    function removeCartItemWithPermission(productId) {
+      requestAdminPassword(
+        'বিলের এন্ট্রি ডিলিট পাসওয়ার্ড',
+        'বিল থেকে এই এন্ট্রি ডিলিট করতে পাসওয়ার্ড দিন (ডিফল্ট: 1234)',
+        () => {
+          currentCart = currentCart.filter(i => i.productId !== productId);
+          renderCart();
+          showToast('বিলের এন্ট্রি ডিলিট করা হয়েছে');
+        }
+      );
+    }
+
+    function clearCartWithPermission() {
+      if (!currentCart.length) return;
+      requestAdminPassword(
+        'সম্পূর্ণ বিল ডিলিট পাসওয়ার্ড',
+        'সম্পূর্ণ কার্টের বিল ডিলিট করতে পাসওয়ার্ড দিন (ডিফল্ট: 1234)',
+        () => {
+          currentCart = [];
+          isExchangeMode = false;
+          updateExchangeUI();
+          renderCart();
+          showToast('কার্টের বিল ডিলিট করা হয়েছে');
+        }
+      );
+    }
+
+    function requestExchangeMode() {
+      if (isExchangeMode) {
+        disableExchangeMode();
+        return;
+      }
+      requestAdminPassword('এক্সচেঞ্জ মোড অনুমতি', 'পণ্য এক্সচেঞ্জ করতে পাসওয়ার্ড দিন', () => {
+        isExchangeMode = true;
+        updateExchangeUI();
+        showToast('এক্সচেঞ্জ মোড চালু হয়েছে');
+      });
+    }
+
+    function disableExchangeMode() {
+      isExchangeMode = false;
+      updateExchangeUI();
+    }
+
+    function updateExchangeUI() {
+      const btn = document.getElementById('btnToggleExchange');
+      const label = document.getElementById('exchangeModeLabel');
+      const banner = document.getElementById('exchangeActiveBanner');
+      if (isExchangeMode) {
+        btn.className = 'px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 bg-amber-500 text-slate-950 transition';
+        label.textContent = 'এক্সচেঞ্জ: চালু';
+        banner.classList.remove('hidden');
+      } else {
+        btn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-slate-800 hover:bg-amber-600 text-amber-300 hover:text-white border border-slate-700 transition';
+        label.textContent = 'এক্সচেঞ্জ মোড: বন্ধ';
+        banner.classList.add('hidden');
+      }
+    }
+
+    function renderCart() {
+      const container = document.getElementById('posCartItems');
+      document.getElementById('cartItemCountBadge').textContent = currentCart.reduce((acc, i) => acc + Math.abs(i.qty), 0);
+      if (!currentCart.length) {
+        container.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm"><i class="fa-solid fa-basket-shopping text-3xl mb-2 opacity-40"></i><p>কার্ট খালি! বারকোড স্ক্যান করুন বা পণ্যে ক্লিক করুন</p></div>`;
+        document.getElementById('cartDiscountInput').value = 0;
+        document.getElementById('cartPaidInput').value = 0;
+        recalculateCart();
+        return;
+      }
+      container.innerHTML = currentCart.map(item => `
+        <div class="py-2 flex items-center justify-between gap-2">
+          <div class="flex-1 min-w-0">
+            <p class="text-xs sm:text-sm font-bold text-slate-800 truncate">${item.name}</p>
+            <p class="text-[11px] text-slate-500 font-inter">৳${item.price} × ${item.qty} = <span class="font-bold text-slate-800">৳${item.price * item.qty}</span></p>
+          </div>
+          <div class="flex items-center gap-1">
+            <button onclick="updateCartQty('${item.productId}', -1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-xs">-</button>
+            <span class="w-7 text-center text-xs font-bold font-inter ${item.qty < 0 ? 'text-rose-600' : ''}">${item.qty}</span>
+            <button onclick="updateCartQty('${item.productId}', 1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-xs">+</button>
+            <button onclick="removeCartItemWithPermission('${item.productId}')" class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs ml-1"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+      `).join('');
+      const sub = currentCart.reduce((sum, i) => sum + (i.price * i.qty), 0);
+      const disc = Number(document.getElementById('cartDiscountInput').value) || 0;
+      document.getElementById('cartPaidInput').value = Math.max(0, sub - disc);
+      recalculateCart();
+    }
+
+    function recalculateCart() {
+      const subTotal = currentCart.reduce((sum, i) => sum + (i.price * i.qty), 0);
+      const discount = Number(document.getElementById('cartDiscountInput').value) || 0;
+      const grandTotal = subTotal - discount;
+      const paid = Number(document.getElementById('cartPaidInput').value) || 0;
+      const diff = grandTotal - paid;
+      document.getElementById('cartSubTotal').textContent = `৳ ${subTotal}`;
+      document.getElementById('cartGrandTotal').textContent = `৳ ${grandTotal}`;
+      const labelEl = document.getElementById('cartDueOrChangeLabel');
+      const valEl = document.getElementById('cartDueOrChangeVal');
+      if (diff > 0) {
+        labelEl.textContent = 'বাকি (Due):';
+        valEl.textContent = `৳ ${diff}`;
+        valEl.className = 'font-inter font-bold text-rose-600';
+      } else if (diff < 0) {
+        labelEl.textContent = 'ফেরত (Change):';
+        valEl.textContent = `৳ ${Math.abs(diff)}`;
+        valEl.className = 'font-inter font-bold text-emerald-600';
+      } else {
+        labelEl.textContent = 'বাকি / ফেরত:';
+        valEl.textContent = '৳ 0';
+        valEl.className = 'font-inter text-slate-800';
+      }
+    }
+
+    function holdCurrentBill() {
+      if (!currentCart.length) {
+        showToast('পেন্ডিং রাখার জন্য কার্টে অন্তত একটি পণ্য যোগ করুন', 'warning');
+        return;
+      }
+      const custId = document.getElementById('posCustomerSelect').value;
+      const custObj = appState.customers.find(c => c.id === custId);
+      const pendingEntry = {
+        id: 'HOLD-' + Math.floor(100 + Math.random() * 900),
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        customerId: custId,
+        customerName: custObj ? custObj.name : 'নগদ কাস্টমার',
+        items: JSON.parse(JSON.stringify(currentCart)),
+        total: currentCart.reduce((s, i) => s + i.price * i.qty, 0)
+      };
+      appState.pendingBills.unshift(pendingEntry);
+      currentCart = [];
+      isExchangeMode = false;
+      updateExchangeUI();
+      saveState();
+      renderCart();
+      refreshAllUI();
+      showToast(`বিলটি পেন্ডিং তালিকায় রাখা হয়েছে (${pendingEntry.id})`);
+    }
+
+    function openPendingBillsModal() {
+      const list = document.getElementById('pendingBillsModalList');
+      list.innerHTML = !appState.pendingBills.length
+        ? `<p class="text-center py-6 text-slate-400 text-sm">কোনো পেন্ডিং বিল নেই</p>`
+        : appState.pendingBills.map(pb => `
+          <div class="p-3 rounded-xl border border-amber-200 bg-amber-50/50 flex items-center justify-between gap-2">
+            <div>
+              <p class="font-bold text-sm text-slate-800">${pb.id} • ${pb.customerName}</p>
+              <p class="text-xs text-slate-500">সময়: ${pb.time} • আইটেম: ${pb.items.length} টি • মোট: ৳${pb.total}</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="resumePendingBill('${pb.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">চালু করুন</button>
+              <button onclick="deletePendingBill('${pb.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          </div>
+        `).join('');
+      document.getElementById('pendingBillsModal').classList.remove('hidden');
+    }
+
+    function resumePendingBill(holdId) {
+      const idx = appState.pendingBills.findIndex(p => p.id === holdId);
+      if (idx === -1) return;
+      const pb = appState.pendingBills[idx];
+      currentCart = pb.items;
+      document.getElementById('posCustomerSelect').value = pb.customerId || 'walk-in';
+      appState.pendingBills.splice(idx, 1);
+      saveState();
+      closeModal('pendingBillsModal');
+      renderCart();
+      refreshAllUI();
+      showToast('পেন্ডিং বিলটি কার্টে আনা হয়েছে');
+    }
+
+    function deletePendingBill(holdId) {
+      requestAdminPassword('পেন্ডিং বিল ডিলিট', 'পেন্ডিং বিল ডিলিট করতে পাসওয়ার্ড দিন', () => {
+        appState.pendingBills = appState.pendingBills.filter(p => p.id !== holdId);
+        saveState();
+        openPendingBillsModal();
+        refreshAllUI();
+        showToast('পেন্ডিং বিল ডিলিট হয়েছে');
+      });
+    }
+
+    function completePosSale() {
+      if (!currentCart.length) {
+        showToast('কার্টে কোনো পণ্য নেই!', 'error');
+        return;
+      }
+      const subTotal = currentCart.reduce((sum, i) => sum + (i.price * i.qty), 0);
+      const discount = Number(document.getElementById('cartDiscountInput').value) || 0;
+      const grandTotal = subTotal - discount;
+      const paid = Number(document.getElementById('cartPaidInput').value) || 0;
+      const due = Math.max(0, grandTotal - paid);
+      const custId = document.getElementById('posCustomerSelect').value;
+      const custObj = appState.customers.find(c => c.id === custId);
+
+      if (due > 0 && custId === 'walk-in') {
+        showToast('বাকি রাখতে হলে কাস্টমার নির্বাচন করুন!', 'warning');
+        return;
+      }
+
+      currentCart.forEach(item => {
+        const prod = appState.products.find(p => p.id === item.productId);
+        if (prod) prod.stock = Number(prod.stock) - Number(item.qty);
+      });
+
+      if (due > 0 && custObj) {
+        custObj.due = Number(custObj.due) + due;
+      }
+
+      const activeCounter = appState.counters.find(c => c.id === appState.session.activeCounterId) || appState.counters[0];
+      const newBill = {
+        id: 'INV-' + (1001 + appState.bills.length),
+        date: new Date().toISOString().slice(0, 10),
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        counterName: activeCounter ? activeCounter.name : 'Counter 1',
+        customerId: custId,
+        customerName: custObj ? custObj.name : 'নগদ কাস্টমার',
+        items: JSON.parse(JSON.stringify(currentCart)),
+        subTotal,
+        discount,
+        grandTotal,
+        paid,
+        due,
+        isExchange: isExchangeMode
+      };
+
+      appState.bills.unshift(newBill);
+      currentCart = [];
+      isExchangeMode = false;
+      updateExchangeUI();
+      saveState();
+      renderCart();
+      refreshAllUI();
+      showReceiptModal(newBill);
+      showToast('বিল সফলভাবে সম্পন্ন হয়েছে!');
+    }
+
+    function showReceiptModal(bill) {
+      const area = document.getElementById('receiptPrintArea');
+      area.innerHTML = `
+        <div class="text-center border-b border-dashed border-slate-400 pb-2">
+          <h4 class="font-bold text-base">${appState.settings.appTitle}</h4>
+          <p class="text-[11px]">${appState.settings.appSubtitle}</p>
+          <p class="text-[10px] mt-1">${appState.roster.shopInfo}</p>
+        </div>
+        <div class="flex justify-between text-[11px] pt-1">
+          <span>বিল নং: <b>${bill.id}</b></span>
+          <span>${bill.date} ${bill.time}</span>
+        </div>
+        <div class="flex justify-between text-[11px] border-b border-dashed border-slate-400 pb-1.5">
+          <span>কাস্টমার: ${bill.customerName}</span>
+          <span>${bill.counterName}</span>
+        </div>
+        <table class="w-full text-[11px] my-1">
+          <thead>
+            <tr class="border-b border-slate-300">
+              <th class="text-left py-1">পণ্য</th>
+              <th class="text-center py-1">পরিমাণ</th>
+              <th class="text-right py-1">মোট</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${bill.items.map(i => `<tr><td class="py-0.5">${i.name}</td><td class="text-center">${i.qty}</td><td class="text-right">৳${i.price * i.qty}</td></tr>`).join('')}
+          </tbody>
+        </table>
+        <div class="border-t border-dashed border-slate-400 pt-1.5 space-y-0.5 text-right text-[11px]">
+          <p>সাব-টোটাল: ৳${bill.subTotal}</p>
+          <p>ডিসকাউন্ট: ৳${bill.discount}</p>
+          <p class="font-bold text-sm">সর্বমোট বিল: ৳${bill.grandTotal}</p>
+          <p>পরিশোধ: ৳${bill.paid}</p>
+          ${bill.due > 0 ? `<p class="font-bold">বাকি: ৳${bill.due}</p>` : ''}
+        </div>
+        <div class="text-center text-[10px] pt-2 border-t border-dashed border-slate-400">ধন্যবাদ! আবার আসবেন।</div>
+      `;
+      document.getElementById('receiptModal').classList.remove('hidden');
+    }
+
+    function openPosBillsHistoryModal() {
+      const list = document.getElementById('posHistoryModalList');
+      list.innerHTML = appState.bills.slice(0, 20).map(b => `
+        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2 text-xs sm:text-sm">
+          <div>
+            <p class="font-bold text-slate-800">${b.id} • ${b.customerName} ${b.isExchange ? '<span class="text-amber-600">(Exchange)</span>' : ''}</p>
+            <p class="text-xs text-slate-500">${b.date} ${b.time} • ${b.counterName} • মোট: <b>৳${b.grandTotal}</b></p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick='showReceiptModal(${JSON.stringify(b)})' class="px-2.5 py-1.5 rounded-lg bg-indigo-100 text-indigo-700 text-xs font-bold">রিসিট</button>
+            <button onclick="deleteSavedBill('${b.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+      `).join('');
+      document.getElementById('posHistoryModal').classList.remove('hidden');
+    }
+
+    // Saved Bill Delete Requires Password
+    function deleteSavedBill(billId) {
+      requestAdminPassword(
+        'সংরক্ষিত বিল ডিলিট পাসওয়ার্ড',
+        'সংরক্ষিত বিলটি ডিলিট করতে পাসওয়ার্ড দিন (ডিফল্ট: 1234)',
+        () => {
+          appState.bills = appState.bills.filter(b => b.id !== billId);
+          saveState();
+          refreshAllUI();
+          if (!document.getElementById('posHistoryModal').classList.contains('hidden')) {
+            openPosBillsHistoryModal();
+          }
+          showToast('বিলটি ডিলিট করা হয়েছে');
+        }
+      );
+    }
+
+    // ROSTER & WHATSAPP
+    function renderRosterView() {
+      document.getElementById('rosterShopInfoText').textContent = appState.roster.shopInfo;
+      document.getElementById('rosterHomeInfoText').textContent = appState.roster.homeInfo;
+      const rawTime = appState.roster.alarmTime || '17:00';
+      const [hh, mm] = rawTime.split(':').map(Number);
+      const ampm = hh >= 12 ? 'PM' : 'AM';
+      const h12 = hh % 12 || 12;
+      document.getElementById('rosterAlarmTimeDisplay').textContent = `${String(h12).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${ampm}`;
+
+      const activeShift = appState.roster.shifts.find(s => s.isActive) || appState.roster.shifts[0];
+      if (activeShift) {
+        document.getElementById('greenCardDutyTitle').textContent = `চলমান ডিউটি: ${activeShift.staffName} (${activeShift.role})`;
+        document.getElementById('greenCardDutySub').textContent = `শিফট: ${activeShift.time} • স্থান: ${activeShift.location}`;
+        document.getElementById('dashActiveDutyName').textContent = activeShift.staffName;
+        document.getElementById('dashActiveDutyShift').textContent = activeShift.time;
+      }
+
+      document.getElementById('rosterTableBody').innerHTML = appState.roster.shifts.map(s => `
+        <tr class="${s.isActive ? 'bg-emerald-50/70' : 'hover:bg-slate-50'}">
+          <td class="py-3 px-4 font-bold text-slate-800">${s.staffName}</td>
+          <td class="py-3 px-4 text-slate-600">${s.role}</td>
+          <td class="py-3 px-4 font-medium text-indigo-700">${s.time}</td>
+          <td class="py-3 px-4 text-slate-600">${s.location}</td>
+          <td class="py-3 px-4">
+            ${s.isActive
+              ? '<span class="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold">চলমান ডিউটি</span>'
+              : '<span class="px-2.5 py-1 rounded-full bg-slate-200 text-slate-600 text-xs font-semibold">পরবর্তী শিফট</span>'}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openEditAlarmModal() {
+      document.getElementById('quickAlarmTimeInput').value = appState.roster.alarmTime || '17:00';
+      document.getElementById('editAlarmModal').classList.remove('hidden');
+    }
+
+    function saveQuickAlarmTime() {
+      const val = document.getElementById('quickAlarmTimeInput').value;
+      if (val) {
+        appState.roster.alarmTime = val;
+        saveState();
+        renderRosterView();
+        closeModal('editAlarmModal');
+        showToast('ডিউটি অ্যালার্ম সময় আপডেট হয়েছে');
+      }
+    }
+
+    function playAlarmChime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.18);
+          gain.gain.setValueAtTime(0.25, ctx.currentTime + idx * 0.18);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.18 + 0.5);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.18);
+          osc.stop(ctx.currentTime + idx * 0.18 + 0.55);
+        });
+        showToast('ডিউটি অ্যালার্ম বাজানো হচ্ছে!');
+      } catch (e) {
+        showToast('অ্যালার্ম সাউন্ড চালু হয়েছে', 'warning');
+      }
+    }
+
+    function openWhatsAppQuickModal() {
+      document.getElementById('waTargetPhone').value = appState.settings.whatsappPhone;
+      fillWaTemplate('sales');
+      document.getElementById('whatsappModal').classList.remove('hidden');
+    }
+
+    function fillWaTemplate(type) {
+      const today = new Date().toISOString().slice(0, 10);
+      const box = document.getElementById('waMessageText');
+      if (type === 'sales') {
+        const todaySales = appState.bills.filter(b => b.date === today).reduce((s, b) => s + b.grandTotal, 0);
+        box.value = `*${appState.settings.appTitle}*\nতারিখ: ${today}\nআজকের মোট বিক্রি: ৳${todaySales}\nমোট বিল: ${appState.bills.filter(b => b.date === today).length} টি।`;
+      } else if (type === 'roster') {
+        const lines = appState.roster.shifts.map(s => `• ${s.staffName} (${s.time}) - ${s.location}`).join('\n');
+        box.value = `*আজকের ডিউটি রোস্টার (${appState.settings.appTitle})*\n${lines}\nঅ্যালার্ম সময়: ${appState.roster.alarmTime}`;
+      } else if (type === 'bazar') {
+        const todayBazar = appState.bazarKhata.filter(b => b.date === today).reduce((s, b) => s + Number(b.kacha) + Number(b.mudi), 0);
+        box.value = `*দৈনিক বাজার রিপোর্ট (${today})*\nআজকের মোট বাজার খরচ: ৳${todayBazar}`;
+      }
+    }
+
+    function sendRosterToWhatsApp() {
+      document.getElementById('waTargetPhone').value = appState.settings.whatsappPhone;
+      fillWaTemplate('roster');
+      document.getElementById('whatsappModal').classList.remove('hidden');
+    }
+
+    function launchWhatsAppUrl() {
+      const phone = document.getElementById('waTargetPhone').value.replace(/[^0-9]/g, '');
+      const text = encodeURIComponent(document.getElementById('waMessageText').value);
+      window.open(`https://wa.me/${phone}?text=${text}`, '_blank');
+      closeModal('whatsappModal');
+    }
+
+    // ADMIN TABS & OPERATIONS
+    function switchAdminTab(tabName) {
+      document.querySelectorAll('.admin-panel').forEach(p => p.classList.add('hidden'));
+      document.querySelectorAll('.admin-tab-btn').forEach(b => {
+        b.className = 'admin-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap text-slate-600 hover:bg-slate-100';
+      });
+      document.getElementById(`admin-panel-${tabName}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`atab-${tabName}`);
+      if (activeBtn) {
+        activeBtn.className = 'admin-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap bg-indigo-600 text-white shadow';
+      }
+      if (tabName === 'bazar') {
+        document.getElementById('bazarDate').value = new Date().toISOString().slice(0, 10);
+        renderBazarKhata();
+      }
+      renderAdminPanelData();
+    }
+
+    function renderAdminPanelData() {
+      document.getElementById('adminTotalProductsCount').textContent = `${appState.products.length} টি পণ্য`;
+      document.getElementById('adminProductsTableBody').innerHTML = appState.products.map(p => `
+        <tr>
+          <td class="py-2 px-3">${p.image ? `<img src="${p.image}" class="w-9 h-9 rounded-lg object-cover" />` : `<div class="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400"><i class="fa-solid fa-box"></i></div>`}</td>
+          <td class="py-2 px-3 font-inter font-bold text-xs">${p.code}</td>
+          <td class="py-2 px-3 font-bold text-slate-800">${p.name}</td>
+          <td class="py-2 px-3 text-xs text-slate-500">${p.category}</td>
+          <td class="py-2 px-3 font-inter font-bold text-indigo-700">৳${p.price}</td>
+          <td class="py-2 px-3 font-inter">${p.stock}</td>
+          <td class="py-2 px-3 text-right space-x-1">
+            <button onclick="editProduct('${p.id}')" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
+            <button onclick="deleteProduct('${p.id}')" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+          </td>
+        </tr>
+      `).join('');
+
+      document.getElementById('adminCustomersTableBody').innerHTML = appState.customers.map(c => `
+        <tr>
+          <td class="py-2.5 px-4 font-bold text-slate-800">${c.name}</td>
+          <td class="py-2.5 px-4 font-inter text-slate-600">${c.phone}</td>
+          <td class="py-2.5 px-4 font-inter font-bold ${c.due > 0 ? 'text-rose-600' : 'text-emerald-600'}">৳ ${c.due}</td>
+          <td class="py-2.5 px-4 text-right space-x-1">
+            ${c.due > 0 ? `<button onclick="collectCustomerDue('${c.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold">বাকি জমা নিন</button>` : ''}
+            <button onclick="deleteCustomer('${c.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+          </td>
+        </tr>
+      `).join('');
+
+      renderAdminBillsTable();
+
+      document.getElementById('adminShopInfoInput').value = appState.roster.shopInfo;
+      document.getElementById('adminHomeInfoInput').value = appState.roster.homeInfo;
+      document.getElementById('adminAlarmTimeInput').value = appState.roster.alarmTime;
+      document.getElementById('adminRosterManageList').innerHTML = appState.roster.shifts.map(s => `
+        <div class="p-3.5 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <div>
+            <p class="font-bold text-slate-800">${s.staffName} <span class="text-xs font-normal text-slate-500">(${s.role})</span></p>
+            <p class="text-xs text-slate-500">${s.time} • স্থান: ${s.location}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="setActiveDutyShift('${s.id}')" class="px-3 py-1 rounded-lg text-xs font-bold ${s.isActive ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-emerald-50'}">
+              ${s.isActive ? 'সক্রিয় ডিউটি' : 'ডিউটি চালু করুন'}
+            </button>
+            <button onclick="deleteRosterShift('${s.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('adminCountersList').innerHTML = appState.counters.map(cnt => `
+        <div class="p-3.5 flex items-center justify-between text-sm">
+          <div>
+            <p class="font-bold text-slate-800">${cnt.name}</p>
+            <p class="text-xs text-slate-500">দায়িত্বপ্রাপ্ত অপারেটর: ${cnt.operator}</p>
+          </div>
+          ${appState.counters.length > 1 ? `<button onclick="deleteCounter('${cnt.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold">ডিলিট</button>` : '<span class="text-xs text-slate-400">ডিফল্ট কাউন্টার</span>'}
+        </div>
+      `).join('');
+
+      document.getElementById('setAppTitleInput').value = appState.settings.appTitle;
+      document.getElementById('setAppSubtitleInput').value = appState.settings.appSubtitle;
+      document.getElementById('setCallPhoneInput').value = appState.settings.callPhone;
+      document.getElementById('setWhatsappPhoneInput').value = appState.settings.whatsappPhone;
+      document.getElementById('setAdminPassInput').value = '';
+      document.getElementById('firebaseEnableToggle').checked = appState.settings.firebaseEnabled;
+      document.getElementById('firebaseConfigInput').value = appState.settings.firebaseConfigStr;
+    }
+
+    function aiAutoFillProduct() {
+      const samples = [
+        { name: 'আড়ং পাস্তুরিত দুধ ১ লিটার', cat: 'পানীয়', buy: 78, sell: 90 },
+        { name: 'তীর আটা ২ কেজি প্যাকেট', cat: 'মুদি পণ্য', buy: 105, sell: 120 },
+        { name: 'প্যারাসুট নারকেল তেল ২০০ মি.লি.', cat: 'কসমেটিকস', buy: 120, sell: 140 },
+        { name: 'ম্যাগি নুডলস ৮ প্যাক ফ্যামিলি', cat: 'স্ন্যাকস', buy: 145, sell: 165 }
+      ];
+      const pick = samples[Math.floor(Math.random() * samples.length)];
+      document.getElementById('prodName').value = pick.name;
+      document.getElementById('prodCode').value = String(1001 + appState.products.length + Math.floor(Math.random() * 50));
+      document.getElementById('prodCategory').value = pick.cat;
+      document.getElementById('prodBuyPrice').value = pick.buy;
+      document.getElementById('prodPrice').value = pick.sell;
+      showToast('AI অটো পণ্যের তথ্য ও বারকোড তৈরি করেছে');
+    }
+
+    function handleProductImageUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById('prodImageData').value = reader.result;
+        showToast('পণ্যের ছবি যুক্ত হয়েছে');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function saveProductForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById('prodEditId').value;
+      const prodObj = {
+        id: editId || 'p-' + Date.now(),
+        name: document.getElementById('prodName').value.trim(),
+        code: document.getElementById('prodCode').value.trim(),
+        category: document.getElementById('prodCategory').value.trim() || 'সাধারণ পণ্য',
+        price: Number(document.getElementById('prodPrice').value),
+        buyPrice: Number(document.getElementById('prodBuyPrice').value) || 0,
+        stock: Number(document.getElementById('prodStock').value) || 0,
+        image: document.getElementById('prodImageData').value || ''
+      };
+      if (editId) {
+        const idx = appState.products.findIndex(p => p.id === editId);
+        if (idx > -1) appState.products[idx] = prodObj;
+      } else {
+        appState.products.unshift(prodObj);
+      }
+      e.target.reset();
+      document.getElementById('prodEditId').value = '';
+      document.getElementById('prodImageData').value = '';
+      saveState();
+      refreshAllUI();
+      showToast('পণ্য সফলভাবে সংরক্ষণ করা হয়েছে');
+    }
+
+    function editProduct(id) {
+      const p = appState.products.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById('prodEditId').value = p.id;
+      document.getElementById('prodName').value = p.name;
+      document.getElementById('prodCode').value = p.code;
+      document.getElementById('prodCategory').value = p.category;
+      document.getElementById('prodPrice').value = p.price;
+      document.getElementById('prodBuyPrice').value = p.buyPrice;
+      document.getElementById('prodStock').value = p.stock;
+      document.getElementById('prodImageData').value = p.image || '';
+      showToast('পণ্য এডিট মোডে লোড হয়েছে');
+    }
+
+    function deleteProduct(id) {
+      appState.products = appState.products.filter(p => p.id !== id);
+      saveState();
+      refreshAllUI();
+      showToast('পণ্য ডিলিট করা হয়েছে');
+    }
+
+    function saveCustomerForm(e) {
+      e.preventDefault();
+      appState.customers.push({
+        id: 'c-' + Date.now(),
+        name: document.getElementById('custName').value.trim(),
+        phone: document.getElementById('custPhone').value.trim(),
+        due: Number(document.getElementById('custInitialDue').value) || 0
+      });
+      e.target.reset();
+      saveState();
+      refreshAllUI();
+      showToast('নতুন কাস্টমার যোগ হয়েছে');
+    }
+
+    function quickAddCustomerModal() {
+      document.getElementById('qCustName').value = '';
+      document.getElementById('qCustPhone').value = '';
+      document.getElementById('quickCustomerModal').classList.remove('hidden');
+    }
+
+    function saveQuickCustomer() {
+      const name = document.getElementById('qCustName').value.trim();
+      const phone = document.getElementById('qCustPhone').value.trim();
+      if (!name) return;
+      const newC = { id: 'c-' + Date.now(), name, phone: phone || 'N/A', due: 0 };
+      appState.customers.push(newC);
+      saveState();
+      refreshAllUI();
+      document.getElementById('posCustomerSelect').value = newC.id;
+      closeModal('quickCustomerModal');
+      showToast('কাস্টমার যুক্ত হয়েছে');
+    }
+
+    function collectCustomerDue(id) {
+      const c = appState.customers.find(x => x.id === id);
+      if (!c) return;
+      c.due = 0;
+      saveState();
+      refreshAllUI();
+      showToast(`${c.name}-এর সম্পূর্ণ বাকি পরিশোধ হিসেবে আপডেট হয়েছে`);
+    }
+
+    function deleteCustomer(id) {
+      appState.customers = appState.customers.filter(c => c.id !== id);
+      saveState();
+      refreshAllUI();
+      showToast('কাস্টমার তালিকা থেকে মুছে ফেলা হয়েছে');
+    }
+
+    function renderAdminBillsTable() {
+      const fDate = document.getElementById('billFilterDate')?.value || '';
+      const filtered = fDate ? appState.bills.filter(b => b.date === fDate) : appState.bills;
+      document.getElementById('adminBillsTableBody').innerHTML = filtered.map(b => `
+        <tr>
+          <td class="py-2.5 px-3 font-inter font-bold text-indigo-700">${b.id}</td>
+          <td class="py-2.5 px-3 text-xs">${b.date} ${b.time}</td>
+          <td class="py-2.5 px-3 text-xs">${b.counterName}</td>
+          <td class="py-2.5 px-3 font-semibold">${b.customerName}</td>
+          <td class="py-2.5 px-3 font-inter font-bold">৳${b.grandTotal}</td>
+          <td class="py-2.5 px-3 text-xs font-inter">জমা: ৳${b.paid} ${b.due > 0 ? `<span class="text-rose-600 font-bold">(বাকি: ৳${b.due})</span>` : ''}</td>
+          <td class="py-2.5 px-3 text-right space-x-1">
+            <button onclick='showReceiptModal(${JSON.stringify(b)})' class="px-2 py-1 rounded-lg bg-indigo-100 text-indigo-700 text-xs font-bold">রিসিট</button>
+            <button onclick="deleteSavedBill('${b.id}')" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function addBazarEntry(e) {
+      e.preventDefault();
+      appState.bazarKhata.unshift({
+        id: 'bz-' + Date.now(),
+        date: document.getElementById('bazarDate').value,
+        buyer: document.getElementById('bazarBuyer').value.trim(),
+        desc: document.getElementById('bazarDesc').value.trim(),
+        kacha: Number(document.getElementById('bazarKacha').value) || 0,
+        mudi: Number(document.getElementById('bazarMudi').value) || 0
+      });
+      document.getElementById('bazarDesc').value = '';
+      document.getElementById('bazarKacha').value = 0;
+      document.getElementById('bazarMudi').value = 0;
+      saveState();
+      renderBazarKhata();
+      refreshAllUI();
+      showToast('দৈনিক বাজার খাতায় এন্ট্রি সেভ হয়েছে');
+    }
+
+    function resetBazarFilters() {
+      document.getElementById('bazarFilterDate').value = '';
+      document.getElementById('bazarFilterBuyer').value = '';
+      renderBazarKhata();
+    }
+
+    function renderBazarKhata() {
+      const fDate = document.getElementById('bazarFilterDate')?.value || '';
+      const fBuyer = (document.getElementById('bazarFilterBuyer')?.value || '').toLowerCase();
+      const filtered = appState.bazarKhata.filter(item => (!fDate || item.date === fDate) && (!fBuyer || item.buyer.toLowerCase().includes(fBuyer)));
+      const totalKacha = filtered.reduce((s, i) => s + Number(i.kacha), 0);
+      const totalMudi = filtered.reduce((s, i) => s + Number(i.mudi), 0);
+      document.getElementById('bazarSumKacha').textContent = `৳ ${totalKacha}`;
+      document.getElementById('bazarSumMudi').textContent = `৳ ${totalMudi}`;
+      document.getElementById('bazarSumGrand').textContent = `৳ ${totalKacha + totalMudi}`;
+      document.getElementById('bazarSumCount').textContent = `${filtered.length} টি`;
+
+      document.getElementById('bazarTableBody').innerHTML = filtered.map(item => `
+        <tr>
+          <td class="py-2.5 px-3 font-inter text-xs">${item.date}</td>
+          <td class="py-2.5 px-3 font-bold text-slate-800">${item.buyer}</td>
+          <td class="py-2.5 px-3 text-slate-600">${item.desc}</td>
+          <td class="py-2.5 px-3 font-inter font-semibold text-emerald-700">৳ ${item.kacha}</td>
+          <td class="py-2.5 px-3 font-inter font-semibold text-amber-700">৳ ${item.mudi}</td>
+          <td class="py-2.5 px-3 font-inter font-bold text-slate-900">৳ ${Number(item.kacha) + Number(item.mudi)}</td>
+          <td class="py-2.5 px-3 text-right">
+            <button onclick="deleteBazarEntry('${item.id}')" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function deleteBazarEntry(id) {
+      appState.bazarKhata = appState.bazarKhata.filter(b => b.id !== id);
+      saveState();
+      renderBazarKhata();
+      refreshAllUI();
+      showToast('বাজার এন্ট্রি ডিলিট করা হয়েছে');
+    }
+
+    // 4. Add Roster Shift Requires Password
+    function addRosterShiftWithPassword(e) {
+      e.preventDefault();
+      const formEl = e.target;
+      const shiftData = {
+        id: 'sh-' + Date.now(),
+        staffName: document.getElementById('rostStaffName').value.trim(),
+        role: document.getElementById('rostRole').value.trim(),
+        time: document.getElementById('rostTime').value.trim(),
+        location: document.getElementById('rostLocation').value,
+        isActive: appState.roster.shifts.length === 0
+      };
+      requestAdminPassword(
+        'রোস্টার অ্যাড পাসওয়ার্ড',
+        'নতুন রোস্টার শিফট যোগ করতে পাসওয়ার্ড দিন (ডিফল্ট: 1234)',
+        () => {
+          appState.roster.shifts.push(shiftData);
+          formEl.reset();
+          saveState();
+          refreshAllUI();
+          showToast('নতুন রোস্টার শিফট যোগ হয়েছে');
+        }
+      );
+    }
+
+    function setActiveDutyShift(id) {
+      appState.roster.shifts.forEach(s => s.isActive = (s.id === id));
+      saveState();
+      refreshAllUI();
+      showToast('চলমান ডিউটি আপডেট করা হয়েছে');
+    }
+
+    function deleteRosterShift(id) {
+      requestAdminPassword('রোস্টার ডিলিট পাসওয়ার্ড', 'শিফট ডিলিট করতে পাসওয়ার্ড দিন', () => {
+        appState.roster.shifts = appState.roster.shifts.filter(s => s.id !== id);
+        saveState();
+        refreshAllUI();
+        showToast('শিফট মুছে ফেলা হয়েছে');
+      });
+    }
+
+    function saveRosterMetaSettings() {
+      appState.roster.shopInfo = document.getElementById('adminShopInfoInput').value.trim();
+      appState.roster.homeInfo = document.getElementById('adminHomeInfoInput').value.trim();
+      appState.roster.alarmTime = document.getElementById('adminAlarmTimeInput').value || '17:00';
+      saveState();
+      refreshAllUI();
+      showToast('দোকান/বাসার তথ্য ও অ্যালার্ম সেভ হয়েছে');
+    }
+
+    // 5. Add Counter Requires Password
+    function addNewCounterWithPassword(e) {
+      e.preventDefault();
+      const formEl = e.target;
+      const newCnt = {
+        id: 'cnt-' + Date.now(),
+        name: document.getElementById('newCounterName').value.trim(),
+        operator: document.getElementById('newCounterOperator').value.trim()
+      };
+      requestAdminPassword(
+        'কাউন্টার অ্যাড পাসওয়ার্ড',
+        'নতুন পজ কাউন্টার যোগ করতে পাসওয়ার্ড দিন (ডিফল্ট: 1234)',
+        () => {
+          appState.counters.push(newCnt);
+          formEl.reset();
+          saveState();
+          refreshAllUI();
+          showToast('নতুন পজ কাউন্টার যোগ হয়েছে');
+        }
+      );
+    }
+
+    function deleteCounter(id) {
+      requestAdminPassword('কাউন্টার ডিলিট পাসওয়ার্ড', 'কাউন্টার ডিলিট করতে পাসওয়ার্ড দিন', () => {
+        appState.counters = appState.counters.filter(c => c.id !== id);
+        if (appState.session.activeCounterId === id) {
+          appState.session.activeCounterId = appState.counters[0].id;
+        }
+        saveState();
+        refreshAllUI();
+        showToast('কাউন্টার মুছে ফেলা হয়েছে');
+      });
+    }
+
+    // 6 & 7. Logo Add and Password Change Require Password
+    function handleAppLogoUploadWithPassword(e) {
+      const file = e.target.files[0];
+      const inputEl = e.target;
+      if (!file) return;
+      requestAdminPassword(
+        'লোগো অ্যাড পাসওয়ার্ড',
+        'অ্যাপের লোগো যুক্ত বা পরিবর্তন করতে পাসওয়ার্ড দিন (ডিফল্ট: 1234)',
+        () => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            appState.settings.appLogo = reader.result;
+            saveState();
+            refreshAllUI();
+            showToast('অ্যাপের নতুন লোগো সেট করা হয়েছে');
+          };
+          reader.readAsDataURL(file);
+        },
+        () => {
+          inputEl.value = '';
+        }
+      );
+    }
+
+    function removeAppLogoWithPassword() {
+      requestAdminPassword('লোগো মুছুন পাসওয়ার্ড', 'লোগো সরাতে পাসওয়ার্ড দিন', () => {
+        appState.settings.appLogo = '';
+        saveState();
+        refreshAllUI();
+        showToast('কাস্টম লোগো সরানো হয়েছে');
+      });
+    }
+
+    function saveBrandingSettingsWithPassword() {
+      const newPassRaw = document.getElementById('setAdminPassInput').value.trim();
+      const titleVal = document.getElementById('setAppTitleInput').value.trim() || 'আমাদের প্রতিষ্ঠান';
+      const subVal = document.getElementById('setAppSubtitleInput').value.trim() || 'একসাথে থাকি, একসাথে কাজ করি';
+      const callVal = document.getElementById('setCallPhoneInput').value.trim() || '+8801700000000';
+      const waVal = document.getElementById('setWhatsappPhoneInput').value.trim() || '8801700000000';
+
+      requestAdminPassword(
+        'পাসওয়ার্ড ও সেটিংস নিশ্চিতকরণ',
+        'পরিবর্তনগুলো সেভ করতে বর্তমান পাসওয়ার্ড দিন (ডিফল্ট: 1234)',
+        async () => {
+          appState.settings.appTitle = titleVal;
+          appState.settings.appSubtitle = subVal;
+          appState.settings.callPhone = callVal;
+          appState.settings.whatsappPhone = waVal;
+          if (newPassRaw) {
+            appState.settings.adminPasswordHash = await sha256(newPassRaw);
+          }
+          saveState();
+          refreshAllUI();
+          showToast(newPassRaw ? 'নতুন পাসওয়ার্ড ও সেটিংস সেভ হয়েছে!' : 'সেটিংস সফলভাবে সেভ হয়েছে!');
+        }
+      );
+    }
+
+    // BACKUP & FIREBASE
+    function downloadJsonBackup() {
+      const dataStr = JSON.stringify(appState, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `POS_Roster_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON ব্যাকআপ ফাইল ডাউনলোড হয়েছে');
+    }
+
+    function restoreJsonBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      requestAdminPassword('ব্যাকআপ রিস্টোর পাসওয়ার্ড', 'ডাটা রিস্টোর করতে পাসওয়ার্ড দিন', () => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const imported = JSON.parse(reader.result);
+            if (!imported.products || !imported.settings) throw new Error('Invalid format');
+            appState = { ...defaultState, ...imported };
+            saveState();
+            refreshAllUI();
+            showToast('সফলভাবে ডাটা রিস্টোর সম্পন্ন হয়েছে!');
+          } catch (err) {
+            showToast('সঠিক JSON ব্যাকআপ ফাইল নির্বাচন করুন!', 'error');
+          }
+        };
+        reader.readAsText(file);
+      });
+    }
+
+    function saveFirebaseConfig() {
+      requestAdminPassword('Firebase সেটিংস পাসওয়ার্ড', 'Firebase কনফিগারেশন সেভ করতে পাসওয়ার্ড দিন', () => {
+        appState.settings.firebaseEnabled = document.getElementById('firebaseEnableToggle').checked;
+        appState.settings.firebaseConfigStr = document.getElementById('firebaseConfigInput').value.trim();
+        saveState();
+        initFirebaseSync();
+        showToast('Firebase কনফিগারেশন সেভ করা হয়েছে');
+      });
+    }
+
+    // GLOBAL UI REFRESH & CLOCK
+    function refreshAllUI() {
+      document.getElementById('headerAppTitle').textContent = appState.settings.appTitle;
+      document.getElementById('headerAppSubtitle').textContent = appState.settings.appSubtitle;
+
+      const logoImg = document.getElementById('headerLogoImg');
+      const defIcon = document.getElementById('headerDefaultIcon');
+      if (appState.settings.appLogo) {
+        logoImg.src = appState.settings.appLogo;
+        logoImg.classList.remove('hidden');
+        defIcon.classList.add('hidden');
+      } else {
+        logoImg.classList.add('hidden');
+        defIcon.classList.remove('hidden');
+      }
+
+      document.getElementById('directCallLink').href = `tel:${appState.settings.callPhone}`;
+      document.getElementById('displayCallNum').textContent = appState.settings.callPhone;
+
+      updateRoleIndicators();
+      setScreenMode(appState.settings.screenMode);
+
+      const today = new Date().toISOString().slice(0, 10);
+      const todayBills = appState.bills.filter(b => b.date === today);
+      const todaySalesSum = todayBills.reduce((s, b) => s + Number(b.grandTotal), 0);
+      const totalCustDue = appState.customers.reduce((s, c) => s + Number(c.due), 0);
+      const todayBazarSum = appState.bazarKhata.filter(b => b.date === today).reduce((s, b) => s + Number(b.kacha) + Number(b.mudi), 0);
+
+      document.getElementById('dashTodaySales').textContent = `৳ ${todaySalesSum}`;
+      document.getElementById('dashTodayBillsCount').textContent = `${todayBills.length} টি বিল সম্পন্ন`;
+      document.getElementById('dashPendingBills').textContent = `${appState.pendingBills.length} টি`;
+      document.getElementById('posPendingBadge').textContent = appState.pendingBills.length;
+      document.getElementById('dashTotalDue').textContent = `৳ ${totalCustDue}`;
+      document.getElementById('dashTodayBazar').textContent = `৳ ${todayBazarSum}`;
+
+      document.getElementById('homeRecentBillsList').innerHTML = appState.bills.slice(0, 4).map(b => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+          <div>
+            <p class="font-bold text-slate-800 text-xs sm:text-sm">${b.id} • ${b.customerName}</p>
+            <p class="text-[11px] text-slate-500">${b.counterName} • ${b.time}</p>
+          </div>
+          <span class="font-bold font-inter text-emerald-700">৳ ${b.grandTotal}</span>
+        </div>
+      `).join('') || '<p class="text-xs text-slate-400">কোনো বিল নেই</p>';
+
+      document.getElementById('homeRosterPreviewList').innerHTML = appState.roster.shifts.map(s => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl ${s.isActive ? 'bg-emerald-50 border border-emerald-200' : 'bg-slate-50 border border-slate-100'}">
+          <div>
+            <p class="font-bold text-slate-800 text-xs sm:text-sm">${s.staffName}</p>
+            <p class="text-[11px] text-slate-500">${s.time} (${s.location})</p>
+          </div>
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${s.isActive ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'}">
+            ${s.isActive ? 'চলমান' : 'অপেক্ষমান'}
+          </span>
+        </div>
+      `).join('');
+
+      const cntSelect = document.getElementById('posCounterSelect');
+      cntSelect.innerHTML = appState.counters.map(c => `<option value="${c.id}">${c.name} (${c.operator})</option>`).join('');
+      cntSelect.value = appState.session.activeCounterId;
+
+      const custSelect = document.getElementById('posCustomerSelect');
+      const prevCust = custSelect.value;
+      custSelect.innerHTML = `<option value="walk-in">নগদ কাস্টমার (Walk-in)</option>` +
+        appState.customers.map(c => `<option value="${c.id}">${c.name} (${c.phone}) - বাকি: ৳${c.due}</option>`).join('');
+      if ([...custSelect.options].some(o => o.value === prevCust)) custSelect.value = prevCust;
+
+      renderPosProducts();
+      renderRosterView();
+      renderAdminPanelData();
+    }
+
+    function updateClock() {
+      const now = new Date();
+      const opts = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' };
+      document.getElementById('liveClockDisplay').textContent = now.toLocaleDateString('bn-BD', opts);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      updateClock();
+      setInterval(updateClock, 1000);
+      refreshAllUI();
+      initFirebaseSync();
+    });
+  </script>
+</body>
+</html>
